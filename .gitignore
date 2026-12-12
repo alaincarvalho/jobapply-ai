@@ -1,0 +1,14 @@
+# Dependency and sensitive file exclusion
+.env
+jobs.db
+chrome_profile/
+output/
+profile.json
+profiles/master_cv_senior.md
+profiles/master_cv_mid.md
+.venv/
+.venv_new/
+__pycache__/
+.DS_Store
+*.pyc
+location_cache.json

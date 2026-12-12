@@ -1,0 +1,59 @@
+{
+  "personal": {
+    "first_name": "Alex",
+    "last_name": "Taylor",
+    "full_name": "Alex Taylor",
+    "email": "alex.taylor@example.com",
+    "phone_country_code": "+44",
+    "phone": "+44 7123456789",
+    "phone_e164": "+447123456789",
+    "address_line_1": "123 Tech Street",
+    "city": "London",
+    "county": "Greater London",
+    "postcode": "SW1A 1AA",
+    "country": "United Kingdom",
+    "linkedin_url": "https://www.linkedin.com/in/alex-taylor-example",
+    "github_url": "https://github.com/example",
+    "portfolio_url": "https://example.com"
+  },
+  "uk_eligibility": {
+    "right_to_work_uk": true,
+    "requires_sponsorship": false,
+    "visa_status": "British Citizen / Settled Status",
+    "notice_period": "1 Month",
+    "notice_period_days": 30,
+    "willing_to_relocate": false,
+    "preferred_work_mode": "Hybrid or Remote"
+  },
+  "compensation": {
+    "currency": "GBP",
+    "salary_senior": {
+      "annual_numeric": 75000,
+      "formatted": "£75,000",
+      "range_text": "£70,000 - £80,000"
+    },
+    "salary_mid": {
+      "annual_numeric": 60000,
+      "formatted": "£60,000",
+      "range_text": "£55,000 - £65,000"
+    }
+  },
+  "experience_summary": {
+    "years_total_qa": 8,
+    "years_test_automation": 6,
+    "current_title": "Senior QA Engineer",
+    "current_company": "Example Corp",
+    "highest_education": "BSc Computer Science"
+  },
+  "eeo_defaults": {
+    "gender": "Prefer not to say",
+    "ethnicity": "Prefer not to say",
+    "disability": "Prefer not to say",
+    "veteran": "Not applicable",
+    "sexual_orientation": "Prefer not to say"
+  },
+  "workday_credentials": {
+    "default_email": "alex.taylor@example.com",
+    "note": "Password stored in Chrome persistent profile"
+  }
+}

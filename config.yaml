@@ -1,0 +1,249 @@
+gemini:
+  model: gemini-3.5-flash-lite
+  fallback_model: gemini-3.5-flash
+  temperature: 0.2
+discovery:
+  country: UK
+  hours_old: 72
+  results_per_query: 50
+  locations:
+  - London, UK
+  - Remote, UK
+  search_queries:
+  - Test Engineer
+  - QA Engineer
+  - Tester
+  - Test Analyst
+  sources:
+    reed: true
+    direct_ats: true
+    google_playwright: true
+    linkedin_playwright: true
+  ats_boards:
+    greenhouse:
+    - trainline
+    - paddle
+    - gocardless
+    - checkout
+    - cleov2
+    - skyscanner
+    - starlingbank
+    - kraken123
+    - revolut
+    - monzo
+    - deliveroo
+    - thoughtmachine
+    - snyk
+    - syllo
+    - wise
+    - ocado
+    lever:
+    - cko
+    - goCardless
+    - synthesia
+    ashby:
+    - kaluza
+    - elevenlabs
+    - bio
+    - posthog
+    - linear
+    - incidentio
+    - wayve
+    - synthesia
+    workday_search_domains:
+    - myworkdayjobs.com
+  center_coords:
+  - 51.5074
+  - -0.1278
+  max_radius_miles: 30.0
+level_detection:
+  senior_title_keywords:
+  - senior
+  - sr.
+  - 'sr '
+  - lead
+  - principal
+  - staff
+  - manager
+  - head of qa
+  - head of quality
+  - architect
+filtering:
+  min_local_score: 35
+  blocked_companies: []
+  blocked_title_keywords:
+  - mot tester
+  - vehicle technician
+  - automotive
+  - electrical tester
+  - pat tester
+  - installation tester
+  - field test
+  - materials tester
+  - lab technician
+  - laboratory
+  - penetration tester
+  - pen tester
+  - pentester
+  - ethical hacker
+  - playtest
+  - localisation
+  - localization
+  - linguist
+  - qa technician
+  - manufacturing
+  - hardware
+  - clinical
+  - food
+  - construction
+  - intern
+  - apprentice
+  - graduate
+  - security
+  - sc cleared
+  - sc mod
+  - dv cleared
+  - security cleared
+  - flight test
+  - ground test
+  - test engineer - ground
+  - supplier quality
+  - production test
+  - application security
+  - security test
+  - security testing
+  - junior
+scoring_weights:
+  playwright: 15
+  api testing: 15
+  exploratory testing: 12
+  exploratory: 10
+  manual: 10
+  sbtm: 10
+  postman: 10
+  sdet: 8
+  typescript: 8
+  automation: 8
+  session-based: 8
+  robot framework: 8
+  rest api: 7
+  restful: 7
+  test strategy: 7
+  risk-based: 7
+  risk based: 7
+  postgresql: 7
+  sql: 7
+  ci/cd: 6
+  shift left: 6
+  shift-left: 6
+  microservices: 6
+  agile: 5
+  three amigos: 5
+  regression: 5
+  ai: 5
+  llm: 5
+  root cause analysis: 4
+  dv clearance: -20
+  security clearance: -15
+  sc clearance: -15
+validation:
+  banned_ai_words:
+  - delve
+  - tapestry
+  - testament
+  - spearheaded
+  - orchestrated
+  - synergy
+  - dynamic
+  - visionary
+  - game-changer
+  - cutting-edge
+  - unparalleled
+  - relentless
+  - transformative
+  - passionate
+  - dedicated
+  - committed to
+  - utilizing
+  - utilize
+  - harnessing
+  - spearhead
+  - championed
+  - pioneered
+  - robust
+  - scalable solutions
+  - state-of-the-art
+  - best-in-class
+  - proven track record
+  - track record of success
+  - demonstrated ability
+  - strong communicator
+  - team player
+  - fast learner
+  - self-starter
+  - go-getter
+  - cross-functional collaboration
+  - holistic
+  - innovative solutions
+  - paradigm
+  - ecosystem
+  - proactive
+  - detail-oriented
+  - highly motivated
+  - seamless
+  - full lifecycle
+  - deep understanding
+  - extensive experience
+  - comprehensive knowledge
+  - thrives in
+  - excels at
+  - adept at
+  - well-versed in
+  - i am confident
+  - i believe
+  - i am excited
+  - plays a critical role
+  - instrumental in
+  - integral part of
+  - strong track record
+  - eager to
+  - eager
+  - this demonstrates
+  - this reflects
+  - i have experience with
+  - furthermore
+  - additionally
+  - moreover
+  - mid-level
+  - mid level
+title_weights:
+  test engineer: 50
+  software tester: 50
+  qa engineer: 50
+  quality engineer: 50
+  sdet: 50
+  test lead: 50
+  qa lead: 50
+  test analyst: 45
+  qa analyst: 45
+  qa manager: 45
+  test manager: 45
+  quality assurance: 45
+  tester: 40
+  software developer: -60
+  software engineer: -55
+  frontend: -60
+  front-end: -60
+  backend: -60
+  back-end: -60
+  full stack: -60
+  fullstack: -60
+  devops: -60
+  site reliability: -60
+  data engineer: -60
+  machine learning engineer: -60
+  product manager: -55
+  business analyst: -50
+  scrum master: -50
+llm:
+  model: gemini-3.5-flash-lite
