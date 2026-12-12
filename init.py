@@ -43,6 +43,23 @@ def main():
     print("🌐 Installing Playwright Chromium browser...")
     subprocess.run([str(python_path), "-m", "playwright", "install", "chromium"], check=True)
 
+    # Create global CLI wrapper (`jobapplyai dashboard`) without needing setuptools
+    if os.name != "nt":
+        _cli_bin = (venv_dir / "bin" / "jobapplyai").resolve()
+        _v_py = (venv_dir / "bin" / "python").resolve()
+        _src_dir = (Path(__file__).resolve().parent / "src").resolve()
+        _cli_bin.write_text(
+            f"#!{_v_py}\nimport sys\nsys.path.insert(0, {str(_src_dir)!r})\nfrom cli import main\nif __name__ == '__main__':\n    main()\n",
+            encoding="utf-8",
+        )
+        _cli_bin.chmod(0o755)
+        _lbin = Path.home() / ".local" / "bin"
+        _lbin.mkdir(parents=True, exist_ok=True)
+        _t = _lbin / "jobapplyai"
+        if _t.exists() or _t.is_symlink():
+            _t.unlink()
+        _t.symlink_to(_cli_bin)
+
     # 4. Seed example templates if targets do not exist
     env_file = root / ".env"
     env_example = root / ".env.example"

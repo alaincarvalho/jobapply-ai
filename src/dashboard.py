@@ -16,10 +16,188 @@ from db import get_jobs_by_status, get_status_counts, init_db, update_job_fields
 from discover import run_discovery
 from tailor import tailor_all_approved, tailor_job
 
-st.set_page_config(page_title="UK QA Auto-Apply Pipeline", layout="wide")
-counts = get_status_counts()
+st.set_page_config(
+    page_title="JobApply AI",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
 
+st.markdown(
+    """<style>
+    [data-testid="stExpandSidebarButton"]::after,
+    [data-testid="collapsedControl"]::after {
+        content: " ⚙️ Settings";
+        font-size: 14px;
+        font-weight: 600;
+        margin-left: 6px;
+        white-space: nowrap;
+    }
+    [data-testid="stExpandSidebarButton"],
+    [data-testid="collapsedControl"] {
+        width: auto !important;
+        padding: 4px 10px !important;
+    }
+    </style>""",
+    unsafe_allow_html=True,
+)
 init_db()
+
+# ==================== COLLAPSIBLE SIDEBAR: SETTINGS ====================
+with st.sidebar:
+    st.header("⚙️ Settings")
+
+    st.subheader("API Keys and Credentials")
+    env_path = Path(".env")
+    current_env = {}
+    if env_path.exists():
+        for line in env_path.read_text(encoding="utf-8").splitlines():
+            if "=" in line and not line.strip().startswith("#"):
+                k, v = line.split("=", 1)
+                current_env[k.strip()] = v.strip()
+
+    with st.form("env_form"):
+        gemini_key = st.text_input(
+            "GEMINI_API_KEY",
+            value=os.getenv("GEMINI_API_KEY", current_env.get("GEMINI_API_KEY", "")),
+            type="password",
+        )
+        reed_key = st.text_input(
+            "REED_API_KEY",
+            value=os.getenv("REED_API_KEY", current_env.get("REED_API_KEY", "")),
+            type="password",
+        )
+        workday_email = st.text_input(
+            "WORKDAY_EMAIL",
+            value=os.getenv("WORKDAY_EMAIL", current_env.get("WORKDAY_EMAIL", "")),
+        )
+        workday_password = st.text_input(
+            "WORKDAY_PASSWORD",
+            value=os.getenv("WORKDAY_PASSWORD", current_env.get("WORKDAY_PASSWORD", "")),
+            type="password",
+        )
+
+        if st.form_submit_button("Save", type="primary", use_container_width=True):
+            new_env_content = (
+                "# Environment Variables\n"
+                f"GEMINI_API_KEY={gemini_key.strip()}\n"
+                f"REED_API_KEY={reed_key.strip()}\n"
+                f"WORKDAY_EMAIL={workday_email.strip()}\n"
+                f"WORKDAY_PASSWORD={workday_password.strip()}\n"
+            )
+            env_path.write_text(new_env_content, encoding="utf-8")
+            os.environ["GEMINI_API_KEY"] = gemini_key.strip()
+            os.environ["REED_API_KEY"] = reed_key.strip()
+            os.environ["WORKDAY_EMAIL"] = workday_email.strip()
+            os.environ["WORKDAY_PASSWORD"] = workday_password.strip()
+            st.success("Saved!")
+
+    st.divider()
+    st.subheader("Profile and CVs")
+    uploaded_cv = st.file_uploader(
+        "Upload your existing CV (PDF)",
+        type=["pdf"],
+        key="onboarding_cv_upload",
+    )
+    if st.button("Auto-Generate Profile & Master CVs", type="primary", use_container_width=True):
+        if not uploaded_cv:
+            st.error("Please upload a PDF CV first.")
+        else:
+            api_key = os.getenv("GEMINI_API_KEY", "").strip()
+            if not api_key or "your_google" in api_key:
+                st.error("Please enter and save a valid GEMINI_API_KEY above first.")
+            else:
+                with st.spinner("Generating profile & Master CVs..."):
+                    try:
+                        import io
+                        from google import genai
+                        from pypdf import PdfReader
+
+                        reader = PdfReader(io.BytesIO(uploaded_cv.read()))
+                        raw_cv_text = "\n".join([page.extract_text() or "" for page in reader.pages])
+                        client = genai.Client(api_key=api_key)
+                        prompt = (
+                            "You are an expert career assistant. Read this candidate's CV text and extract/generate:\n"
+                            "1. profile_json (JSON object with keys: personal, work_authorization, compensation, preferences, eeo_defaults).\n"
+                            "2. master_cv_senior (Markdown text starting with # Full Name, **Headline**, contact info, ## Professional Summary, ## Core Skills, ## Experience with ### Role | Company and *MM/YYYY - MM/YYYY | Location* headers, and ## Education & Certifications).\n"
+                            "3. master_cv_mid (Hands-on variant without Senior prefixes).\n\n"
+                            "Return STRICT JSON with keys: profile_json (object), master_cv_senior (string), master_cv_mid (string).\n\n"
+                            + raw_cv_text[:12000]
+                        )
+                        resp = client.models.generate_content(
+                            model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite"),
+                            contents=prompt,
+                            config={"response_mime_type": "application/json"},
+                        )
+                        data = json.loads(resp.text or "{}")
+                        Path("profiles").mkdir(exist_ok=True)
+                        if data.get("profile_json"):
+                            Path("profile.json").write_text(json.dumps(data["profile_json"], indent=2), encoding="utf-8")
+                        if data.get("master_cv_senior"):
+                            Path("profiles/master_cv_senior.md").write_text(data["master_cv_senior"], encoding="utf-8")
+                        if data.get("master_cv_mid"):
+                            Path("profiles/master_cv_mid.md").write_text(data["master_cv_mid"], encoding="utf-8")
+                        st.success("Generated profile.json and Master CVs!")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Error: {e}")
+
+    with st.expander("Edit profile.json & Master CVs", expanded=False):
+        prof_path = Path("profile.json")
+        sen_path = Path("profiles/master_cv_senior.md")
+        mid_path = Path("profiles/master_cv_mid.md")
+
+        prof_txt = st.text_area(
+            "profile.json",
+            value=prof_path.read_text(encoding="utf-8") if prof_path.exists() else "{}",
+            height=160,
+            key="edit_prof_json",
+        )
+        if st.button("Save profile.json", key="save_prof_json"):
+            try:
+                json.loads(prof_txt)
+                prof_path.write_text(prof_txt, encoding="utf-8")
+                st.success("Saved profile.json")
+            except json.JSONDecodeError as je:
+                st.error(f"Invalid JSON: {je}")
+
+        sen_txt = st.text_area(
+            "master_cv_senior.md",
+            value=sen_path.read_text(encoding="utf-8") if sen_path.exists() else "",
+            height=180,
+            key="edit_sen_md",
+        )
+        if st.button("Save Senior CV", key="save_sen_md"):
+            Path("profiles").mkdir(exist_ok=True)
+            sen_path.write_text(sen_txt, encoding="utf-8")
+            st.success("Saved master_cv_senior.md")
+
+        mid_txt = st.text_area(
+            "master_cv_mid.md",
+            value=mid_path.read_text(encoding="utf-8") if mid_path.exists() else "",
+            height=180,
+            key="edit_mid_md",
+        )
+        if st.button("Save Mid CV", key="save_mid_md"):
+            Path("profiles").mkdir(exist_ok=True)
+            mid_path.write_text(mid_txt, encoding="utf-8")
+            st.success("Saved master_cv_mid.md")
+
+# ==================== MAIN WORKSPACE ====================
+st.title("JobApply AI")
+st.caption("AI Job Discovery, Tailored CVs & Human-in-the-Loop Application Co-Pilot")
+
+counts = get_status_counts()
+cols = st.columns(5)
+for idx, (label, key) in enumerate([
+    ("1. Discovered (NEW)", "NEW"),
+    ("2. Approved", "APPROVED"),
+    ("3. Ready to Apply", "READY_TO_APPLY"),
+    ("4. Applied", "APPLIED"),
+    ("Skipped", "SKIPPED"),
+]):
+    cols[idx].metric(label, counts[key])
+
+st.divider()
 
 tab1, tab2, tab3, tab4 = st.tabs([
     f"Gate 1: Triage & Level ({counts['NEW']})",

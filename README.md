@@ -34,7 +34,7 @@ python3 init.py
 Activate your virtual environment and run the Streamlit dashboard:
 ```bash
 source .venv/bin/activate
-streamlit run src/dashboard.py
+jobapplyai dashboard
 ```
 Open the **⚙️ Settings & Setup** expander at the top of the dashboard to:
 1. Enter and save your **`GEMINI_API_KEY`** (get one free from [Google AI Studio](https://aistudio.google.com/)).
