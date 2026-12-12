@@ -13,8 +13,8 @@
     "postcode": "SW1A 1AA",
     "country": "United Kingdom",
     "linkedin_url": "https://www.linkedin.com/in/alex-taylor-example",
-    "github_url": "https://github.com/example",
-    "portfolio_url": "https://example.com"
+    "github_url": "",
+    "portfolio_url": ""
   },
   "uk_eligibility": {
     "right_to_work_uk": true,
@@ -29,13 +29,13 @@
     "currency": "GBP",
     "salary_senior": {
       "annual_numeric": 75000,
-      "formatted": "£75,000",
-      "range_text": "£70,000 - £80,000"
+      "formatted": "\u00a375,000",
+      "range_text": "\u00a370,000 - \u00a380,000"
     },
     "salary_mid": {
       "annual_numeric": 60000,
-      "formatted": "£60,000",
-      "range_text": "£55,000 - £65,000"
+      "formatted": "\u00a360,000",
+      "range_text": "\u00a355,000 - \u00a365,000"
     }
   },
   "experience_summary": {
