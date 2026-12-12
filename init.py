@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-One-Command Python Bootstrap Script (init.py) for UK QA Auto-Apply Pipeline.
+One-Command Python Bootstrap Script (init.py) for JobApply AI.
 - Creates .venv if missing
 - Installs requirements.txt into .venv
 - Installs Playwright Chromium browser
@@ -14,7 +14,7 @@ from pathlib import Path
 
 def main():
     root = Path(__file__).parent.resolve()
-    print("🚀 Initializing UK QA Auto-Apply Pipeline environment...")
+    print("🚀 Initializing JobApply AI environment...")
 
     # 1. Create .venv if not exists
     venv_dir = root / ".venv"

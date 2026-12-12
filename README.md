@@ -1,4 +1,4 @@
-# UK QA Auto-Apply Pipeline (3-Gate HITL)
+# JobApply AI
 
 An advanced, privacy-first, local-execution AI recruitment automation pipeline designed specifically for QA Engineers in the United Kingdom. Powered by Google Gemini (Flash-Lite / Flash), Streamlit, Playwright, and JobSpy, this application manages the full job search lifecycle through a strict **Human-In-The-Loop (HITL)** 3-gate workflow.
 
@@ -25,8 +25,8 @@ An advanced, privacy-first, local-execution AI recruitment automation pipeline d
 
 ### Step 1: Clone & Initialize
 ```bash
-git clone https://github.com/YOUR_USERNAME/uk-qa-auto-apply.git
-cd uk-qa-auto-apply
+git clone https://github.com/YOUR_USERNAME/jobapply-ai.git
+cd jobapply-ai
 python3 init.py
 ```
 
@@ -51,6 +51,3 @@ Open the **⚙️ Settings & Setup** expander at the top of the dashboard to:
 - **PDF Parsing:** PyPDF (`pypdf`)
 
 ---
-
-## 📄 License
-Distributed under the MIT License. See `LICENSE` for details.
