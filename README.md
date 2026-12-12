@@ -1,53 +1,40 @@
 # JobApply AI
 
-An advanced, privacy-first, local-execution AI recruitment automation pipeline designed specifically for QA Engineers in the United Kingdom. Powered by Google Gemini (Flash-Lite / Flash), Streamlit, Playwright, and JobSpy, this application manages the full job search lifecycle through a strict **Human-In-The-Loop (HITL)** 3-gate workflow.
+**JobApply AI** is a local-first, human-in-the-loop career studio for automated job discovery, ATS-tailored CV & cover letter generation, and browser-assisted form filling — adaptable to any role, industry, or tech stack via `config.yaml` and your uploaded CV.
 
 ---
 
-## 🌟 Key Features
+## Key Features
 
-1. **Strict Personal Data & Secret Isolation (`.gitignore` & Sanitized Examples):**
-   - Keeps your personal `profile.json`, `jobs.db`, browser session data (`chrome_profile/`), and generated outputs strictly private and git-ignored.
-   - Provides clean template files (`.env.example`, `profile.example.json`, `profiles/master_cv_senior.example.md`, `profiles/master_cv_mid.example.md`) for seamless onboarding.
-2. **One-Command Python Bootstrap (`init.py`):**
-   - Standard-library-only initialization script that sets up `.venv`, installs requirements, configures Playwright Chromium, and seeds example templates automatically.
-3. **Dedicated Settings & Setup (⚙️):**
-   - Built-in `.env` manager for secure API keys (Gemini, Reed, Workday credentials).
-   - **One-Click CV PDF Onboarding:** Upload any existing CV PDF; Gemini automatically parses and generates your `profile.json`, `master_cv_senior.md`, and `master_cv_mid.md`.
-4. **3-Gate Human-In-The-Loop Workflow:**
-   - **Gate 1 (Triage & Level):** Automated 3-tier job discovery (LinkedIn, Reed API, Direct ATS boards for Greenhouse, Lever, Ashby, Workday, and Google Jobs) with heuristic scoring and senior vs. mid-level detection. Review and approve/skip jobs.
-   - **Gate 2 (Tailor & Validate):** AI-powered CV and Cover Letter tailoring matched against job descriptions, strictly validated against hallucinated buzzwords.
-   - **Gate 3 (Auto-Fill & Apply):** Intelligent browser automation (Playwright) that navigates application forms, logs in (Workday), answers questions using your profile, and lets you review before final submission.
+* **3-Gate Human-in-the-Loop Workflow:**
+  * **Gate 1 · Triage:** Discovers roles from job boards and direct ATS career pages (Greenhouse, Lever, Ashby, Workday, LinkedIn, Google Jobs), scores them against your configured skills, and lets you approve or skip roles before spending AI tokens.
+  * **Gate 2 · Tailor:** Generates role-aligned CVs and cover letters strictly grounded in your Master CVs with deterministic anti-fabrication and banned-word validation.
+  * **Gate 3 · Auto-Fill:** Launches a persistent local Chrome Co-Pilot (`Playwright`) to populate application forms, attach your tailored PDFs, and answer screening questions while keeping final submission in your hands.
+* **One-Click Onboarding (`Settings`):** Paste your Gemini API key and upload your existing CV PDF in the UI to auto-generate `profile.json` and tailored Master CV templates.
+* **100% Local & Private:** Your API keys, candidate profile, Master CVs, browser session, and application database (`jobs.db`) stay strictly on your machine.
 
 ---
 
-## 🚀 Quickstart Guide
+## Quickstart (5-Minute Setup)
 
-### Step 1: Clone & Initialize
-```bash
-git clone https://github.com/YOUR_USERNAME/jobapply-ai.git
-cd jobapply-ai
-python3 init.py
-```
+### Prerequisites
+* **Python 3.10+** and **Google Chrome** installed locally.
+* A **Google Gemini API Key** from [Google AI Studio](https://google.com).
 
-### Step 2: Configure API Key & Profile
-Activate your virtual environment and run the Streamlit dashboard:
-```bash
-source .venv/bin/activate
-jobapplyai dashboard
-```
-Open the **⚙️ Settings & Setup** expander at the top of the dashboard to:
-1. Enter and save your **`GEMINI_API_KEY`** (get one free from [Google AI Studio](https://aistudio.google.com/)).
-2. Upload your existing CV PDF to auto-generate your `profile.json` and Master CV markdown files.
+### 1. Clone & Initialize
+Run the one-command bootstrap script to create `.venv`, install dependencies, install Playwright Chromium, copy `.example` templates, and register the `jobapplyai` CLI command:
 
----
+    git clone https://github.com<your-username>/jobapply-ai.git
+    cd jobapply-ai
+    python3 init.py
 
-## 🛠️ Tech Stack
-- **AI Engine:** Google GenAI SDK (`google-genai` with `gemini-3.5-flash-lite`)
-- **UI:** Streamlit (`streamlit`)
-- **Browser Automation:** Playwright (`playwright`)
-- **Job Discovery:** Python JobSpy (`python-jobspy`) & custom ATS scrapers
-- **Database:** SQLite with WAL mode (`sqlite3`)
-- **PDF Parsing:** PyPDF (`pypdf`)
+### 2. Configure Your Profile & API Key
+1. Open the dashboard (`http://localhost:8501`) and select **Settings** in the left sidebar.
+2. Enter your **`GEMINI_API_KEY`** (and optional job board / ATS login credentials) and click **Save**.
+3. Upload your existing **CV (PDF)** and click **Auto-Generate Profile & Master CVs** (or customize `profile.json` and `profiles/master_cv_*.md` inline).
+4. *(Optional)* Edit `config.yaml` to customize `search_queries`, `locations`, `ats_boards`, and `scoring_weights` for your target profession.
 
----
+### 3. Launch Anytime
+From any directory in Terminal:
+
+    jobapplyai dashboard
