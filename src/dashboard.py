@@ -569,7 +569,7 @@ if active_tab == "gate1":
                                     fields["jd_text"] = fetched_jd
                         update_job_fields(job["id"], fields)
                         st.rerun()
-                    if b2.button("Reject", key=f"skp_{job['id']}", use_container_width=True):
+                    if b2.button("Skip", key=f"skp_{job['id']}", use_container_width=True):
                         update_job_fields(job["id"], {"status": "SKIPPED"})
                         st.rerun()
 
@@ -635,7 +635,7 @@ elif active_tab == "gate2":
                     with st.spinner(f"Tailoring {clean_comp}..."):
                         tailor_job(job["id"])
                     st.rerun()
-                if c_rej.button("Reject", key=f"g2_rej_{job['id']}", use_container_width=True):
+                if c_rej.button("Skip", key=f"g2_rej_{job['id']}", use_container_width=True):
                     update_job_fields(job["id"], {"status": "SKIPPED"})
                     st.rerun()
 
@@ -722,7 +722,7 @@ elif active_tab == "gate3":
                     if p4.button("Applied", key=f"done_{job['id']}", use_container_width=True):
                         update_job_fields(job["id"], {"status": "APPLIED"})
                         st.rerun()
-                    if p5.button("Reject", key=f"g3_rej_{job['id']}", use_container_width=True):
+                    if p5.button("Skip", key=f"g3_rej_{job['id']}", use_container_width=True):
                         update_job_fields(job["id"], {"status": "SKIPPED"})
                         st.rerun()
 
@@ -774,9 +774,9 @@ else:
     )
 
     set_tab1, set_tab2, set_tab3 = st.tabs([
-        "🔑  API Keys & Credentials",
-        "📄  Profile & CVs",
-        "🎯  Search & Scoring",
+        ":material/key: API Keys & Credentials",
+        ":material/description: Profile & CVs",
+        ":material/tune: Search & Scoring",
     ])
 
     with set_tab1:

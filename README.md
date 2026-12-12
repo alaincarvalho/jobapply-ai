@@ -4,6 +4,15 @@
 
 ---
 
+## Screenshots
+
+### Settings
+![Settings](assets/settings.png)
+
+### Triage
+![Triage](assets/triage.png)
+---
+
 ## Key Features
 
 * **100% Free to Run:** No subscriptions, SaaS fees, or paid scrapers — runs entirely on your machine using a free Google Gemini API key.
