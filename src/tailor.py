@@ -1,3 +1,5 @@
+DEFAULT_BANNED_AI_WORDS = ['delve', 'tapestry', 'testament', 'spearheaded', 'orchestrated', 'synergy', 'dynamic', 'visionary', 'game-changer', 'cutting-edge', 'unparalleled', 'relentless', 'transformative', 'passionate', 'dedicated', 'committed to', 'utilizing', 'utilize', 'harnessing', 'spearhead', 'championed', 'pioneered', 'robust', 'scalable solutions', 'state-of-the-art', 'best-in-class', 'proven track record', 'track record of success', 'demonstrated ability', 'strong communicator', 'team player', 'fast learner', 'self-starter', 'go-getter', 'cross-functional collaboration', 'holistic', 'innovative solutions', 'paradigm', 'ecosystem', 'proactive', 'detail-oriented', 'highly motivated', 'seamless', 'full lifecycle', 'deep understanding', 'extensive experience', 'comprehensive knowledge', 'thrives in', 'excels at', 'adept at', 'well-versed in', 'i am confident', 'i believe', 'i am excited', 'plays a critical role', 'instrumental in', 'integral part of', 'strong track record', 'eager to', 'eager', 'this demonstrates', 'this reflects', 'i have experience with', 'furthermore', 'additionally', 'moreover', 'mid-level', 'mid level']
+
 import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -153,7 +155,7 @@ def validate_tailored_output(
         issues.append(f"LLM self-talk leak: '{found_leaks[0]}'")
 
     # 3. Banned AI filler words
-    banned = cfg.get("validation", {}).get("banned_ai_words", [])
+    banned = cfg.get("validation", {}).get("banned_ai_words", DEFAULT_BANNED_AI_WORDS)
     found_banned = [w for w in banned if re.search(rf"\b{re.escape(w.lower())}\b", full_text)]
     if found_banned:
         issues.append(f"Banned words: {', '.join(found_banned[:6])}")
@@ -181,7 +183,7 @@ def call_gemini_single(master_cv: str, jd_text: str, level: str, cfg: Dict[str, 
         raise RuntimeError("GEMINI_API_KEY is missing in .env. Add your Google AI Studio key first.")
 
     client = genai.Client(api_key=api_key)
-    banned_list = ", ".join(cfg.get("validation", {}).get("banned_ai_words", []))
+    banned_list = ", ".join(cfg.get("validation", {}).get("banned_ai_words", DEFAULT_BANNED_AI_WORDS))
 
     rev_block = f'--- USER REVISION / VALIDATION FIX INSTRUCTIONS (MUST FOLLOW) ---\n{extra_instructions}' if extra_instructions.strip() else ''
 

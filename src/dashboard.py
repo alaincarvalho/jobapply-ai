@@ -501,7 +501,7 @@ if active_tab == "gate1":
                         conn.close()
                         st.warning(f"Already in jobs.db as #{row[0]} ({row[2]} — {row[3]}) with status '{row[1]}'.")
 
-    new_jobs = get_jobs_by_status("NEW")
+    new_jobs = sorted(get_jobs_by_status("NEW"), key=lambda j: j["id"], reverse=True)
     if not new_jobs:
         st.info("No NEW jobs awaiting triage. Click **Run Job Discovery** above or paste a direct job URL.")
     else:
@@ -595,7 +595,7 @@ if active_tab == "gate1":
 
 # ==================== GATE 2 ====================
 elif active_tab == "gate2":
-    approved_jobs = get_jobs_by_status("APPROVED")
+    approved_jobs = sorted(get_jobs_by_status("APPROVED"), key=lambda j: j["id"], reverse=True)
     h_left, h_right = st.columns([4.2, 2.2], vertical_alignment="center")
     h_left.markdown(
         '<div class="hero-title">Gate 2: <span class="hero-accent">Tailor</span></div>'
@@ -674,7 +674,7 @@ elif active_tab == "gate3":
     if st.session_state.get("last_regen_msg"):
         st.success(st.session_state.pop("last_regen_msg"))
 
-    ready_jobs = get_jobs_by_status("READY_TO_APPLY")
+    ready_jobs = sorted(get_jobs_by_status("READY_TO_APPLY"), key=lambda j: j["id"], reverse=True)
     if not ready_jobs:
         st.info("No READY_TO_APPLY jobs yet. Tailor approved roles in **Gate 2** first.")
     else:
@@ -746,7 +746,7 @@ elif active_tab == "history":
     )
     h_tab1, h_tab2 = st.tabs([f"Applied ({counts['APPLIED']})", f"Skipped ({counts['SKIPPED']})"])
     with h_tab1:
-        rows = get_jobs_by_status("APPLIED")
+        rows = sorted(get_jobs_by_status("APPLIED"), key=lambda j: j["id"], reverse=True)
         if not rows:
             st.info("No applications marked as Applied yet.")
         for r in rows:
@@ -759,7 +759,7 @@ elif active_tab == "history":
                     unsafe_allow_html=True,
                 )
     with h_tab2:
-        rows = get_jobs_by_status("SKIPPED")
+        rows = sorted(get_jobs_by_status("SKIPPED"), key=lambda j: j["id"], reverse=True)
         if not rows:
             st.info("No skipped roles.")
         for r in rows:
@@ -769,13 +769,17 @@ elif active_tab == "history":
 else:
     st.markdown(
         '<div class="hero-title">Settings</div>'
-        '<div class="hero-sub">Manage your API keys, ATS login credentials, candidate profile, and Master CVs.</div>',
+        '<div class="hero-sub">Manage your API keys, candidate profile, Master CVs, and job search scoring rules.</div>',
         unsafe_allow_html=True,
     )
 
-    s_left, s_right = st.columns([1, 1.35], gap="large")
+    set_tab1, set_tab2, set_tab3 = st.tabs([
+        "🔑  API Keys & Credentials",
+        "📄  Profile & CVs",
+        "🎯  Search & Scoring",
+    ])
 
-    with s_left:
+    with set_tab1:
         with st.container(border=True):
             st.subheader("API Keys and Credentials")
             env_path = Path(".env")
@@ -822,7 +826,7 @@ else:
                     os.environ["WORKDAY_PASSWORD"] = workday_password.strip()
                     st.success("Saved credentials to .env!")
 
-    with s_right:
+    with set_tab2:
         with st.container(border=True):
             st.subheader("Profile and CVs")
             uploaded_cv = st.file_uploader(
@@ -836,7 +840,7 @@ else:
                 else:
                     api_key = os.getenv("GEMINI_API_KEY", "").strip()
                     if not api_key or "your_google" in api_key:
-                        st.error("Please enter and save a valid GEMINI_API_KEY on the left first.")
+                        st.error("Please enter and save a valid GEMINI_API_KEY in the API Keys tab first.")
                     else:
                         with st.spinner("Generating profile & Master CVs..."):
                             try:
@@ -845,9 +849,10 @@ else:
                                 client = genai.Client(api_key=api_key)
                                 prompt = (
                                     "You are an expert career assistant. Read this candidate's CV text and extract/generate:\n"
+                                    "STRICT RULE: Never invent, fabricate, or inflate job titles, companies, employment dates, or metrics. Keep 100% of facts faithful to the uploaded CV.\n"
                                     "1. profile_json (JSON object with keys: personal, work_authorization, compensation, preferences, eeo_defaults).\n"
-                                    "2. master_cv_senior (Markdown text starting with # Full Name, **Headline**, contact info, ## Professional Summary, ## Core Skills, ## Experience with ### Role | Company and *MM/YYYY - MM/YYYY | Location* headers, and ## Education & Certifications).\n"
-                                    "3. master_cv_mid (Hands-on variant without Senior prefixes).\n\n"
+                                    "2. master_cv_senior (Markdown text starting with # Full Name, **Headline**, contact info, ## Professional Summary, ## Core Skills, ## Experience with ### Role | Company and *MM/YYYY - MM/YYYY | Location* headers, and ## Education & Certifications. Keep exact titles from the CV—do NOT add Senior/Lead prefixes if the candidate is junior/mid).\n"
+                                    "3. master_cv_mid (Hands-on variant using the exact same Markdown structure, stripping Senior/Lead title prefixes if the candidate is senior, or keeping exact real titles if junior/mid).\n\n"
                                     "Return STRICT JSON with keys: profile_json (object), master_cv_senior (string), master_cv_mid (string).\n\n"
                                     + raw_cv_text[:12000]
                                 )
@@ -912,7 +917,111 @@ else:
                     key="edit_mid_md",
                     label_visibility="collapsed",
                 )
-                if st.button("Save Mid CV", key=f"save_mid_md"):
+                if st.button("Save Mid CV", key="save_mid_md"):
                     Path("profiles").mkdir(exist_ok=True)
                     mid_path.write_text(mid_txt, encoding="utf-8")
                     st.success("Saved master_cv_mid.md")
+
+    with set_tab3:
+        with st.container(border=True):
+            import yaml
+            st.subheader("Search & Scoring")
+            st.caption("Configure job search queries, target locations, excluded keywords, and scoring weights for Gate 1 discovery.")
+            cfg_path = Path("config.yaml")
+            cfg_data = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) if cfg_path.exists() else {}
+            disc_cfg = cfg_data.setdefault("discovery", {})
+            filt_cfg = cfg_data.setdefault("filtering", {})
+
+            q_col, l_col = st.columns(2)
+            queries_txt = q_col.text_area(
+                "Job Search Queries (one per line)",
+                value="\n".join(disc_cfg.get("search_queries", [])),
+                height=130,
+                key="cfg_queries",
+            )
+            locs_txt = l_col.text_area(
+                "Locations (one per line, e.g. London, UK)",
+                value="\n".join(disc_cfg.get("locations", [])),
+                height=90,
+                key="cfg_locs",
+            )
+            radius_val = l_col.number_input(
+                "Max Radius from Primary City (miles)",
+                min_value=5.0,
+                max_value=200.0,
+                value=float(disc_cfg.get("max_radius_miles", 30.0)),
+                step=5.0,
+                key="cfg_radius",
+            )
+
+            ex_title_txt = st.text_area(
+                "Excluded Title Keywords (comma-separated)",
+                value=", ".join(filt_cfg.get("blocked_title_keywords", [])),
+                height=85,
+                key="cfg_ex_title",
+            )
+            ex_jd_txt = st.text_area(
+                "Excluded JD Keywords (comma-separated)",
+                value=", ".join(filt_cfg.get("blocked_jd_keywords", [])),
+                height=75,
+                key="cfg_ex_jd",
+            )
+
+            w_col1, w_col2 = st.columns(2)
+            title_w_lines = [f"{k}: {v}" for k, v in cfg_data.get("title_weights", {}).items()]
+            skill_w_lines = [f"{k}: {v}" for k, v in cfg_data.get("scoring_weights", {}).items()]
+
+            title_w_txt = w_col1.text_area(
+                "Title Weights (keyword: points)",
+                value="\n".join(title_w_lines),
+                height=160,
+                key="cfg_title_w",
+            )
+            skill_w_txt = w_col2.text_area(
+                "Skill & Keyword Weights (keyword: points)",
+                value="\n".join(skill_w_lines),
+                height=160,
+                key="cfg_skill_w",
+            )
+
+            if st.button("Save Search & Scoring", type="primary", key="save_search_scoring"):
+                try:
+                    def _parse_weights(raw: str) -> dict:
+                        out = {}
+                        for line in raw.splitlines():
+                            if ":" in line:
+                                k, v = line.split(":", 1)
+                                k_clean = k.strip().lower()
+                                if k_clean:
+                                    out[k_clean] = int(float(v.strip()))
+                        return out
+
+                    new_queries = [x.strip() for x in queries_txt.splitlines() if x.strip()]
+                    new_locs = [x.strip() for x in locs_txt.splitlines() if x.strip()]
+                    new_ex_title = [x.strip().lower() for x in ex_title_txt.split(",") if x.strip()]
+                    new_ex_jd = [x.strip().lower() for x in ex_jd_txt.split(",") if x.strip()]
+
+                    disc_cfg["search_queries"] = new_queries
+                    disc_cfg["locations"] = new_locs
+                    disc_cfg["max_radius_miles"] = float(radius_val)
+                    filt_cfg["blocked_title_keywords"] = new_ex_title
+                    filt_cfg["blocked_jd_keywords"] = new_ex_jd
+                    cfg_data["title_weights"] = _parse_weights(title_w_txt)
+                    cfg_data["scoring_weights"] = _parse_weights(skill_w_txt)
+
+                    primary_city = next((loc for loc in new_locs if "remote" not in loc.lower()), "")
+                    geo_msg = ""
+                    if primary_city:
+                        try:
+                            from geopy.geocoders import Nominatim
+                            geo = Nominatim(user_agent="jobapply_ai_settings").geocode(primary_city, timeout=5)
+                            if geo:
+                                disc_cfg["center_coords"] = [round(geo.latitude, 4), round(geo.longitude, 4)]
+                                geo_msg = f" (Center coordinates auto-set for {primary_city}: {disc_cfg['center_coords']})"
+                        except Exception:
+                            pass
+
+                    cfg_path.write_text(yaml.safe_dump(cfg_data, sort_keys=False), encoding="utf-8")
+                    st.success(f"Saved Search & Scoring settings!{geo_msg}")
+                except Exception as se:
+                    st.error(f"Could not save settings: {se}")
