@@ -1,17 +1,22 @@
 # JobApply AI
 
-**JobApply AI** is a local-first, human-in-the-loop career studio for automated job discovery, ATS-tailored CV & cover letter generation, and browser-assisted form filling — adaptable to any role, industry, or tech stack via `config.yaml` and your uploaded CV.
+**JobApply AI** is a **100% free, local-first**, human-in-the-loop career studio for automated job discovery, AI-tailored CV & cover letter generation, and AI-assisted browser form filling. Built to run at **zero cost** using Google AI Studio's free Gemini tier, it is adaptable to any role, industry, or tech stack via `config.yaml` and your uploaded CV.
 
 ---
 
 ## Key Features
 
+* **100% Free to Run:** No subscriptions, SaaS fees, or paid scrapers — runs entirely on your machine using a free Google Gemini API key.
 * **3-Gate Human-in-the-Loop Workflow:**
-  * **Gate 1 · Triage:** Discovers roles from job boards and direct ATS career pages (Greenhouse, Lever, Ashby, Workday, LinkedIn, Google Jobs), scores them against your configured skills, and lets you approve or skip roles before spending AI tokens.
-  * **Gate 2 · Tailor:** Generates role-aligned CVs and cover letters strictly grounded in your Master CVs with deterministic anti-fabrication and banned-word validation.
-  * **Gate 3 · Auto-Fill:** Launches a persistent local Chrome Co-Pilot (`Playwright`) to populate application forms, attach your tailored PDFs, and answer screening questions while keeping final submission in your hands.
-* **One-Click Onboarding (`Settings`):** Paste your Gemini API key and upload your existing CV PDF in the UI to auto-generate `profile.json` and tailored Master CV templates.
-* **100% Local & Private:** Your API keys, candidate profile, Master CVs, browser session, and application database (`jobs.db`) stay strictly on your machine.
+  * **Gate 1 · Triage *(Deterministic — 0 AI Tokens Used)*:** Scrapes job boards and direct ATS career pages (Greenhouse, Lever, Ashby, Workday, LinkedIn, Google Jobs), applies location/keyword filters, and scores roles locally against your `config.yaml` weights so you only spend AI tokens on jobs you approve. *(Note: Google Jobs discovery opens a visible Chrome window so you can solve a CAPTCHA if Google prompts for one.)*
+  * **Gate 2 · Tailor *(AI Generation + Rule-Based Validation)*:** Uses Gemini AI to craft role-aligned CVs and cover letters from your Master CVs, then runs deterministic anti-fabrication and banned-word checks before rendering PDFs.
+  * **Gate 3 · Auto-Fill *(AI-Assisted Chrome Co-Pilot)*:**
+    1. **Launch:** Clicking **Auto-Fill** in the dashboard opens the job application URL in a persistent local Chrome window (`Playwright`) with a floating Co-Pilot toolbar (`Auto-Fill` and `Ask Question`).
+    2. **Trigger on Demand:** Nothing is scanned or filled automatically on page load — AI field scanning and form filling run **only when you click the `Auto-Fill` button** on the Co-Pilot toolbar.
+    3. **What the Co-Pilot fills:** Uploads your tailored CV and cover letter PDFs, populates standard profile fields (name, email, phone, location, LinkedIn, work authorization, notice period), and uses Gemini AI to map unfamiliar dropdowns or draft answers to screening questions.
+    4. **Multi-Page & Human Control:** The Co-Pilot **never clicks any buttons on the website** (`Next`, `Continue`, or `Submit`). You handle any sign-ins, 2FA, or CAPTCHAs, review the filled fields, click **Next** to advance through multi-step forms (clicking **Auto-Fill** on the Co-Pilot toolbar on each new page as needed), and click **Submit** yourself.
+* **One-Click AI Onboarding (`Settings`):** Paste your free Gemini API key and upload your existing CV PDF in the UI to auto-generate `profile.json` and Master CV templates.
+* **100% Local & Private:** Your API keys, candidate profile, Master CVs, browser session, and SQLite database (`jobs.db`) stay strictly on your machine.
 
 ---
 
@@ -31,7 +36,8 @@ Run the one-command bootstrap script to create `.venv`, install dependencies, in
 ### 2. Configure Your Profile & API Key
 1. Launch the dashboard with `jobapplyai dashboard` (if not already running) and select **Settings** in the left sidebar.
 2. Enter your **`GEMINI_API_KEY`** (and optional job board / ATS login credentials) and click **Save**.
-3. Upload your existing **CV (PDF)** and click **Auto-Generate Profile & Master CVs** (or customize `profile.json` and `profiles/master_cv_*.md` inline).
+3. Upload your existing **CV (PDF)** and click **Auto-Generate Profile & Master CVs**, then review and customize the generated `profile.json` and `profiles/master_cv_*.md` tabs inline to ensure all details (such as work authorization, notice period, and dates) are accurate.
+   * *Tip:* Use a text-selectable, single-column PDF with clear headings.
 4. *(Optional)* Edit `config.yaml` to customize `search_queries`, `locations`, `ats_boards`, and `scoring_weights` for your target profession.
 
 ### 3. Launch Anytime
