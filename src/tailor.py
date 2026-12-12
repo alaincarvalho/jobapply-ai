@@ -1,3 +1,7 @@
+import sys
+import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 import time
 import html
 import json
@@ -179,6 +183,8 @@ def call_gemini_single(master_cv: str, jd_text: str, level: str, cfg: Dict[str, 
     client = genai.Client(api_key=api_key)
     banned_list = ", ".join(cfg.get("validation", {}).get("banned_ai_words", []))
 
+    rev_block = f'--- USER REVISION / VALIDATION FIX INSTRUCTIONS (MUST FOLLOW) ---\n{extra_instructions}' if extra_instructions.strip() else ''
+
     prompt = f"""You are a senior UK Software QA technical recruiter tailoring a candidate's CV and Cover Letter to pass a 6-second recruiter scan and ATS screening.
 
 SCORING & FIT CRITERIA (ai_fit_score 1-10):
@@ -203,7 +209,7 @@ STRICT TAILORING & VOICE RULES:
 --- TARGET JOB DESCRIPTION ---
 {jd_text[:9000]}
 
-{f'--- USER REVISION / VALIDATION FIX INSTRUCTIONS (MUST FOLLOW) ---\n{extra_instructions}' if extra_instructions.strip() else ''}
+{rev_block}
 """
 
     primary = cfg["gemini"]["model"]

@@ -17,6 +17,8 @@ from discover import run_discovery
 from tailor import tailor_all_approved, tailor_job
 
 st.set_page_config(page_title="UK QA Auto-Apply Pipeline", layout="wide")
+counts = get_status_counts()
+
 init_db()
 
 tab1, tab2, tab3, tab4 = st.tabs([
@@ -289,7 +291,8 @@ with tab2:
         for job in approved_jobs:
             with st.container(border=True):
                 c_left, c_mid, c_right, c_rej = st.columns([4.5, 1.5, 1.5, 1.2])
-                c_left.markdown(f"**#{job['id']}** | **{job['title']}** — {re.sub(r'\s*\(Client:[^)]+\)', '', job['company'])} | Level: `{job['level'].upper()}` | [JD]({job['url']})")
+                company_clean = re.sub(r'\s*\(Client:[^)]+\)', '', job['company'])
+                c_left.markdown(f"**#{job['id']}** | **{job['title']}** — {company_clean} | Level: `{job['level'].upper()}` | [JD]({job['url']})")
                 new_lvl = c_mid.selectbox(
                     "Override Level",
                     ["senior", "mid"],
