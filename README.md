@@ -19,22 +19,24 @@
 
 ### Prerequisites
 * **Python 3.10+** and **Google Chrome** installed locally.
-* A **Google Gemini API Key** from [Google AI Studio](https://google.com).
+* A **Google Gemini API Key** from Google AI Studio.
 
 ### 1. Clone & Initialize
-Run the one-command bootstrap script to create `.venv`, install dependencies, install Playwright Chromium, copy `.example` templates, and register the `jobapplyai` CLI command:
+Run the one-command bootstrap script to create `.venv`, install dependencies, install Playwright Chromium, copy `.example` templates, register `jobapplyai`, and launch the dashboard automatically (pass `--no-run` to skip auto-launch):
 
-    git clone https://github.com<your-username>/jobapply-ai.git
+    git clone https://github.com/alaincarvalho/jobapply-ai.git
     cd jobapply-ai
     python3 init.py
 
 ### 2. Configure Your Profile & API Key
-1. Open the dashboard (`http://localhost:8501`) and select **Settings** in the left sidebar.
+1. Launch the dashboard with `jobapplyai dashboard` (if not already running) and select **Settings** in the left sidebar.
 2. Enter your **`GEMINI_API_KEY`** (and optional job board / ATS login credentials) and click **Save**.
 3. Upload your existing **CV (PDF)** and click **Auto-Generate Profile & Master CVs** (or customize `profile.json` and `profiles/master_cv_*.md` inline).
 4. *(Optional)* Edit `config.yaml` to customize `search_queries`, `locations`, `ats_boards`, and `scoring_weights` for your target profession.
 
 ### 3. Launch Anytime
-From any directory in Terminal:
+Start the dashboard from any directory in Terminal:
 
     jobapplyai dashboard
+
+Once running, you can also open the app directly in your browser at `http://localhost:8501`.

@@ -83,20 +83,24 @@ def main():
         print("🌱 Created profiles/master_cv_senior.md from template")
 
     mid_md = profiles_dir / "master_cv_mid.md"
-    mid_ex = profiles_dir / "profiles/master_cv_mid.example.md"
+    mid_ex = profiles_dir / "master_cv_mid.example.md"
     if not mid_md.exists() and mid_ex.exists():
         mid_md.write_text(mid_ex.read_text(encoding="utf-8"), encoding="utf-8")
         print("🌱 Created profiles/master_cv_mid.md from template")
 
     print("\n✨ Initialization completed successfully!")
     print("=" * 60)
-    print("To launch your application:")
-    if os.name == "nt":
-        print("  1. .venv\\Scripts\\activate")
-    else:
-        print("  1. source .venv/bin/activate")
-    print("  2. streamlit run src/dashboard.py")
+    if os.name != "nt":
+        _zshrc = Path.home() / ".zshrc"
+        _exp = 'export PATH="$HOME/.local/bin:$PATH"'
+        _ztxt = _zshrc.read_text(encoding="utf-8") if _zshrc.exists() else ""
+        if _exp not in _ztxt:
+            _zshrc.write_text((_ztxt.rstrip() + "\n" + _exp + "\n").lstrip(), encoding="utf-8")
+    print("Relaunch anytime from any directory with: jobapplyai dashboard")
     print("=" * 60)
+    if "--no-run" not in sys.argv:
+        print("🚀 Launching JobApply AI dashboard...")
+        subprocess.run([str(python_path), "-m", "streamlit", "run", str(root / "src" / "dashboard.py")], cwd=str(root))
 
 if __name__ == "__main__":
     main()
