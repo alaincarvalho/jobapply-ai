@@ -439,7 +439,7 @@ if active_tab == "gate1":
                         try:
                             _client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
                             _resp = _client.models.generate_content(
-                                model=cfg.get("llm", {}).get("model", "gemini-2.5-flash-lite"),
+                                model=cfg.get("gemini", {}).get("model", "gemini-3.5-flash-lite"),
                                 contents=(
                                     "Extract the exact job title, hiring company name, UK location, and salary from this job description. "
                                     "Return ONLY JSON: {\"title\": \"...\", \"company\": \"...\", \"location\": \"...\", \"salary\": \"...\"}.\n\n"
@@ -856,11 +856,22 @@ else:
                                     "Return STRICT JSON with keys: profile_json (object), master_cv_senior (string), master_cv_mid (string).\n\n"
                                     + raw_cv_text[:12000]
                                 )
-                                resp = client.models.generate_content(
-                                    model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite"),
-                                    contents=prompt,
-                                    config={"response_mime_type": "application/json"},
-                                )
+                                import yaml as _yaml
+                                _g_cfg = (_yaml.safe_load(Path("config.yaml").read_text(encoding="utf-8")) or {}).get("gemini", {}) if Path("config.yaml").exists() else {}
+                                _primary_m = _g_cfg.get("model", "gemini-3.5-flash-lite")
+                                _fallback_m = _g_cfg.get("fallback_model", "gemini-3.5-flash")
+                                try:
+                                    resp = client.models.generate_content(
+                                        model=_primary_m,
+                                        contents=prompt,
+                                        config={"response_mime_type": "application/json"},
+                                    )
+                                except Exception:
+                                    resp = client.models.generate_content(
+                                        model=_fallback_m,
+                                        contents=prompt,
+                                        config={"response_mime_type": "application/json"},
+                                    )
                                 data = json.loads(resp.text or "{}")
                                 Path("profiles").mkdir(exist_ok=True)
                                 if data.get("profile_json"):
