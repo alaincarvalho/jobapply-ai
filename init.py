@@ -46,7 +46,7 @@ def main():
     # Create global CLI wrapper (`jobapplyai dashboard`) without needing setuptools
     if os.name != "nt":
         _cli_bin = (venv_dir / "bin" / "jobapplyai").resolve()
-        _v_py = (venv_dir / "bin" / "python").resolve()
+        _v_py = Path(os.path.abspath(venv_dir / "bin" / "python"))
         _src_dir = (Path(__file__).resolve().parent / "src").resolve()
         _cli_bin.write_text(
             f"#!{_v_py}\nimport sys\nsys.path.insert(0, {str(_src_dir)!r})\nfrom cli import main\nif __name__ == '__main__':\n    main()\n",
