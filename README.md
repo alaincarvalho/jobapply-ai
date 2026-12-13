@@ -55,3 +55,9 @@ Start the dashboard from any directory in Terminal:
     jobapplyai dashboard
 
 Once running, you can also open the app directly in your browser at `http://localhost:8501`.
+
+---
+
+## License
+
+Distributed under the MIT License. See [LICENSE](LICENSE) for details.
