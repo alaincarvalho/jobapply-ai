@@ -1,9 +1,7 @@
-# 1. AI MODEL SETTINGS
 gemini:
   model: gemini-3.5-flash-lite
   fallback_model: gemini-3.5-flash
   temperature: 0.2
-# 2. JOB SEARCH QUERIES, LOCATIONS & SOURCES
 discovery:
   country: UK
   results_per_query: 50
@@ -17,16 +15,16 @@ discovery:
   - Test Analyst
   sources:
     linkedin_api:
-      enabled: true
+      enabled: false
       hours_old: 24
     reed:
-      enabled: true
+      enabled: false
       hours_old: 24
     google_playwright:
       enabled: true
       hours_old: 72
     direct_ats:
-      enabled: true
+      enabled: false
       hours_old: 72
   ats_boards:
     greenhouse:
@@ -65,7 +63,6 @@ discovery:
   - 51.5074
   - -0.1278
   max_radius_miles: 30.0
-# 3. SENIOR vs MID LEVEL DETECTION
 level_detection:
   senior_title_keywords:
   - senior
@@ -79,7 +76,6 @@ level_detection:
   - head of quality
   - head
   - architect
-# 4. SCORE THRESHOLD & EXCLUDED KEYWORDS
 filtering:
   min_local_score: 35
   blocked_companies: []
@@ -127,7 +123,6 @@ filtering:
   - junior
   - supplier
   blocked_jd_keywords: []
-# 5. JOB TITLE SCORE BOOSTS / PENALTIES
 title_weights:
   test engineer: 50
   software tester: 50
@@ -157,7 +152,6 @@ title_weights:
   product manager: -55
   business analyst: -50
   scrum master: -50
-# 6. SKILL & KEYWORD WEIGHTS
 scoring_weights:
   playwright: 15
   api testing: 15

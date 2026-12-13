@@ -478,14 +478,14 @@ def fetch_google_jobs_playwright(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
     g_home_url = "https://www." + "google.com"
     g_search_url = g_home_url + "/search"
 
-    print("[PROGRESS] 70 | Searching Google Jobs in Chrome (72h, up to 50/query)...", flush=True)
+    print(f"[PROGRESS] 70 | Searching Google Jobs in Chrome ({g_hours}h, up to 50/query)...", flush=True)
     with sync_playwright() as pw:
         context = pw.chromium.launch_persistent_context(
             user_data_dir=user_data_dir,
             channel="chrome",
             headless=False,
             ignore_default_args=["--enable-automation", "--no-sandbox"],
-            args=[],
+            args=["--disable-blink-features=AutomationControlled"],
             viewport={"width": 1360, "height": 920},
         )
         page = context.pages[0] if context.pages else context.new_page()
