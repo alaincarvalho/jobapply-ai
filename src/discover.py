@@ -317,8 +317,19 @@ def fetch_jobspy_sources(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
             time.sleep(random.uniform(10.0, 15.0))
     return results
 
+def _source_cfg(cfg: Dict[str, Any], name: str, legacy_name: str = "") -> tuple[bool, int]:
+    sources = (cfg or {}).get("discovery", {}).get("sources", {})
+    raw = sources.get(name)
+    if raw is None and legacy_name:
+        raw = sources.get(legacy_name)
+    default_hours = int((cfg or {}).get("discovery", {}).get("hours_old", 72))
+    if isinstance(raw, dict):
+        return bool(raw.get("enabled", False)), int(raw.get("hours_old", default_hours))
+    return bool(raw), default_hours
+
 def fetch_reed_api(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
-    if not cfg["discovery"]["sources"].get("reed", False):
+    reed_enabled, reed_hours = _source_cfg(cfg, "reed")
+    if not reed_enabled:
         return []
     api_key = os.getenv("REED_API_KEY", "").strip()
     if not api_key or "your_reed" in api_key:
@@ -341,7 +352,7 @@ def fetch_reed_api(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
                 if resp.status_code != 200:
                     continue
                 from datetime import datetime, timedelta
-                cutoff_dt = datetime.now() - timedelta(hours=24)
+                cutoff_dt = datetime.now() - timedelta(hours=reed_hours)
                 for item in resp.json().get("results", []):
                     raw_d = (item.get("date") or "").strip()
                     if raw_d:
@@ -382,7 +393,8 @@ def is_uk_qa_match(title: str, location: str) -> bool:
     return any(q in t_low for q in qa_terms) and is_allowed_uk_location(location, title)
 
 def fetch_direct_ats_boards(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
-    if not cfg["discovery"]["sources"].get("ats_direct", False):
+    ats_enabled, ats_hours = _source_cfg(cfg, "direct_ats", "ats_direct")
+    if not ats_enabled:
         return []
     boards = cfg["discovery"].get("ats_boards", {})
     results: List[Dict[str, Any]] = []
@@ -457,7 +469,8 @@ def fetch_direct_ats_boards(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
 from playwright.sync_api import sync_playwright
 
 def fetch_google_jobs_playwright(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
-    if not cfg["discovery"]["sources"].get("google_playwright", False):
+    g_enabled, g_hours = _source_cfg(cfg, "google_playwright")
+    if not g_enabled:
         return []
     results: List[Dict[str, Any]] = []
     seen_keys = set()
@@ -512,15 +525,20 @@ def fetch_google_jobs_playwright(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
                                 time.sleep(2)
                                 break
 
-                    # Click verified "Date posted" dropdown -> "Add Last 3 days" option
+                    # Select Google Jobs date filter matching configured google_playwright.hours_old
                     try:
                         dp_btn = page.locator("div[role='button']:has-text('Date posted'), button:has-text('Date posted')").first
                         if dp_btn.count() > 0 and dp_btn.is_visible():
                             dp_btn.click(timeout=3000)
                             time.sleep(1.0)
-                            opt_3d = page.locator("a[aria-label='Add Last 3 days'], a.qSvskb:has-text('Last 3 days')").first
-                            if opt_3d.count() > 0 and opt_3d.is_visible():
-                                opt_3d.click(timeout=3000)
+                            if g_hours <= 24:
+                                opt_el = page.locator("a[aria-label='Add Past day'], a.qSvskb:has-text('Past day')").first
+                            elif g_hours <= 72:
+                                opt_el = page.locator("a[aria-label='Add Last 3 days'], a.qSvskb:has-text('Last 3 days')").first
+                            else:
+                                opt_el = page.locator("a[aria-label='Add Past week'], a.qSvskb:has-text('Past week')").first
+                            if opt_el.count() > 0 and opt_el.is_visible():
+                                opt_el.click(timeout=3000)
                                 time.sleep(2.5)
                     except Exception:
                         pass
@@ -602,12 +620,14 @@ def fetch_google_jobs_playwright(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
                     print(f"  [!] Google Jobs PW warning for '{query}': {e}", flush=True)
         context.close()
 
-    print(f"[Google Jobs PW] Extracted {len(results)} total 72h listings.", flush=True)
+    print(f"[Google Jobs PW] Extracted {len(results)} total {g_hours}h listings.", flush=True)
     return results
 
-def fetch_linkedin_playwright(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
-    if not cfg["discovery"]["sources"].get("linkedin_playwright", False):
+def fetch_linkedin_api(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
+    li_enabled, li_hours = _source_cfg(cfg, "linkedin_api", "linkedin_playwright")
+    if not li_enabled:
         return []
+    f_tpr = f"r{max(li_hours, 1) * 3600}"
     results: List[Dict[str, Any]] = []
     seen_urls = set()
     guest_api = "https://www." + "linkedin.com" + "/jobs-guest/jobs/api/seeMoreJobPostings/search"
@@ -625,7 +645,7 @@ def fetch_linkedin_playwright(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
     total = max(len(queries) * len(locs), 1)
     step = 0
 
-    print("[PROGRESS] 10 | Searching LinkedIn Jobs (24h guest feed, up to 50/query)...", flush=True)
+    print(f"[PROGRESS] 10 | Searching LinkedIn Jobs ({li_hours}h guest feed, up to 50/query)...", flush=True)
     for loc in locs:
         for query in queries:
             step += 1
@@ -639,7 +659,7 @@ def fetch_linkedin_playwright(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
                     try:
                         r = s.get(
                             guest_api,
-                            params={"keywords": query, "location": loc, "f_TPR": "r86400", "start": start},
+                            params={"keywords": query, "location": loc, "f_TPR": f_tpr, "start": start},
                             timeout=15,
                         )
                         if r.status_code == 200:
@@ -699,7 +719,7 @@ def run_discovery() -> Dict[str, int]:
 
     raw_jobs: List[Dict[str, Any]] = []
     raw_jobs.extend(fetch_jobspy_sources(cfg))
-    raw_jobs.extend(fetch_linkedin_playwright(cfg))
+    raw_jobs.extend(fetch_linkedin_api(cfg))
     print("[PROGRESS] 35 | Searching Reed API...", flush=True)
     print("[PROGRESS] 35 | Searching Reed API...", flush=True)
     raw_jobs.extend(fetch_reed_api(cfg))

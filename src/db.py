@@ -44,6 +44,7 @@ def init_db() -> None:
                 status TEXT NOT NULL DEFAULT 'NEW'
                     CHECK(status IN ('NEW', 'APPROVED', 'READY_TO_APPLY', 'APPLIED', 'SKIPPED')),
                 jd_text TEXT,
+                alt_urls TEXT,
                 cv_pdf_path TEXT,
                 cl_pdf_path TEXT,
                 tailored_json TEXT,
@@ -56,6 +57,9 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_jobs_local_score ON jobs(local_score DESC);
             """
         )
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(jobs)").fetchall()]
+        if "alt_urls" not in cols:
+            conn.execute("ALTER TABLE jobs ADD COLUMN alt_urls TEXT")
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")

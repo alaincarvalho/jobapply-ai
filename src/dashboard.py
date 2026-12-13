@@ -948,6 +948,31 @@ else:
                 key="cfg_radius",
             )
 
+            src_cfg = disc_cfg.setdefault("sources", {})
+            def _get_src(name: str, legacy: str, default_h: int) -> tuple[bool, int]:
+                v = src_cfg.get(name, src_cfg.get(legacy, {}))
+                if isinstance(v, dict):
+                    return bool(v.get("enabled", True)), int(v.get("hours_old", default_h))
+                return bool(v) if v is not None else True, default_h
+
+            li_en_def, li_h_def = _get_src("linkedin_api", "linkedin_playwright", 24)
+            reed_en_def, reed_h_def = _get_src("reed", "", 24)
+            g_en_def, g_h_def = _get_src("google_playwright", "", 72)
+            ats_en_def, ats_h_def = _get_src("direct_ats", "ats_direct", 72)
+
+            h_c1, h_c2, h_c3, h_c4 = st.columns(4)
+            li_en_val = h_c1.checkbox("Enable LinkedIn API", value=li_en_def, key="cfg_li_en")
+            li_h_val = h_c1.number_input("LinkedIn Lookback (hrs)", min_value=1, max_value=720, value=li_h_def, step=24, key="cfg_li_h")
+
+            reed_en_val = h_c2.checkbox("Enable Reed API", value=reed_en_def, key="cfg_reed_en")
+            reed_h_val = h_c2.number_input("Reed Lookback (hrs)", min_value=1, max_value=720, value=reed_h_def, step=24, key="cfg_reed_h")
+
+            g_en_val = h_c3.checkbox("Enable Google Jobs", value=g_en_def, key="cfg_g_en")
+            g_h_val = h_c3.number_input("Google Jobs Lookback (hrs)", min_value=1, max_value=720, value=g_h_def, step=24, key="cfg_g_h")
+
+            ats_en_val = h_c4.checkbox("Enable Direct ATS", value=ats_en_def, key="cfg_ats_en")
+            ats_h_val = h_c4.number_input("Direct ATS Lookback (hrs)", min_value=1, max_value=720, value=ats_h_def, step=24, key="cfg_ats_h")
+
             ex_title_txt = st.text_area(
                 "Excluded Title Keywords (comma-separated)",
                 value=", ".join(filt_cfg.get("blocked_title_keywords", [])),
@@ -998,6 +1023,14 @@ else:
                     disc_cfg["search_queries"] = new_queries
                     disc_cfg["locations"] = new_locs
                     disc_cfg["max_radius_miles"] = float(radius_val)
+                    disc_cfg.pop("hours_old", None)
+                    def _set_src(name: str, legacy: str, en: bool, hrs: int):
+                        src_cfg.pop(legacy, None)
+                        src_cfg[name] = {"enabled": bool(en), "hours_old": int(hrs)}
+                    _set_src("linkedin_api", "linkedin_playwright", li_en_val, li_h_val)
+                    _set_src("reed", "", reed_en_val, reed_h_val)
+                    _set_src("google_playwright", "", g_en_val, g_h_val)
+                    _set_src("direct_ats", "ats_direct", ats_en_val, ats_h_val)
                     filt_cfg["blocked_title_keywords"] = new_ex_title
                     filt_cfg["blocked_jd_keywords"] = new_ex_jd
                     cfg_data["title_weights"] = _parse_weights(title_w_txt)
