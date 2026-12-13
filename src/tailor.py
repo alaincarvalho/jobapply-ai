@@ -387,3 +387,48 @@ if __name__ == "__main__":
         tailor_job(args.job_id)
     else:
         tailor_all_approved()
+
+
+def generate_profile_and_cvs(raw_cv_text: str, api_key: str) -> dict:
+    """Extract profile.json and generate faithful senior & mid Master CVs from raw PDF text."""
+    import json, re, yaml
+    from pathlib import Path
+    from google import genai
+
+    schema_str = Path("profile.example.json").read_text(encoding="utf-8") if Path("profile.example.json").exists() else "{}"
+    cfg = yaml.safe_load(Path("config.yaml").read_text(encoding="utf-8")) if Path("config.yaml").exists() else {}
+    g_cfg = (cfg or {}).get("gemini", {})
+    primary_m = g_cfg.get("model", "gemini-3.5-flash-lite")
+    fallback_m = g_cfg.get("fallback_model", "gemini-3.5-flash")
+
+    prompt = (
+        "You are an expert career assistant. Read this candidate's CV text and extract/generate:\n"
+        "STRICT RULE: Never invent, fabricate, or inflate job titles, companies, employment dates, or metrics. Keep 100% of facts faithful to the uploaded CV.\n"
+        "1. profile_json (JSON object matching this exact schema and preserving ALL keys. Replace <placeholder> values ONLY when the fact is explicitly stated in the CV; keep the exact <placeholder> string unchanged for every field not found in the CV: " + schema_str + ").\n"
+        "2. master_cv_senior (Markdown text starting with # Full Name, **Headline**, contact info, ## Professional Summary, ## Core Skills, ## Experience with ### Role | Company and *MM/YYYY - MM/YYYY | Location* headers, and ## Education & Certifications. Keep exact titles from the CV—do NOT add Senior/Lead prefixes if the candidate is junior/mid).\n"
+        "3. master_cv_mid (Hands-on individual-contributor variant using the exact same Markdown structure. If the candidate has Senior or Lead titles, you MUST: (a) remove \"Senior\" and \"Lead\" from the **Headline**, ## Professional Summary, and every ### Role | Company header—e.g. \"### Senior Test Engineer | Collibra\" becomes \"### Test Engineer | Collibra\"; and (b) reframe the summary and bullets around hands-on technical execution, automation, and delivery rather than management/strategy/mentoring so they do not appear overqualified—while keeping 100% of companies, dates, tools, and metrics faithful. If the candidate is already junior/mid, keep exact titles).\n\n"
+        "Return STRICT JSON with keys: profile_json (object), master_cv_senior (string), master_cv_mid (string).\n\n"
+        + raw_cv_text[:12000]
+    )
+
+    client = genai.Client(api_key=api_key)
+    try:
+        resp = client.models.generate_content(
+            model=primary_m,
+            contents=prompt,
+            config={"response_mime_type": "application/json"},
+        )
+    except Exception:
+        resp = client.models.generate_content(
+            model=fallback_m,
+            contents=prompt,
+            config={"response_mime_type": "application/json"},
+        )
+
+    data = json.loads(resp.text or "{}")
+    if data.get("master_cv_mid"):
+        mid_clean = data["master_cv_mid"]
+        mid_clean = re.sub(r"(\*{2})\s*(?:Senior|Lead)\s+", r"\1", mid_clean)
+        mid_clean = re.sub(r"(###\s+)(?:Senior|Lead)\s+", r"\1", mid_clean)
+        data["master_cv_mid"] = mid_clean
+    return data

@@ -829,6 +829,9 @@ else:
     with set_tab2:
         with st.container(border=True):
             st.subheader("Profile and CVs")
+            if st.session_state.get("onboarding_success_msg"):
+                st.success(st.session_state.pop("onboarding_success_msg"))
+
             uploaded_cv = st.file_uploader(
                 "Upload your existing CV (PDF)",
                 type=["pdf"],
@@ -844,43 +847,22 @@ else:
                     else:
                         with st.spinner("Generating profile & Master CVs..."):
                             try:
+                                from tailor import generate_profile_and_cvs
                                 reader = PdfReader(io.BytesIO(uploaded_cv.read()))
                                 raw_cv_text = "\n".join([page.extract_text() or "" for page in reader.pages])
-                                client = genai.Client(api_key=api_key)
-                                prompt = (
-                                    "You are an expert career assistant. Read this candidate's CV text and extract/generate:\n"
-                                    "STRICT RULE: Never invent, fabricate, or inflate job titles, companies, employment dates, or metrics. Keep 100% of facts faithful to the uploaded CV.\n"
-                                    "1. profile_json (JSON object with keys: personal, work_authorization, compensation, preferences, eeo_defaults).\n"
-                                    "2. master_cv_senior (Markdown text starting with # Full Name, **Headline**, contact info, ## Professional Summary, ## Core Skills, ## Experience with ### Role | Company and *MM/YYYY - MM/YYYY | Location* headers, and ## Education & Certifications. Keep exact titles from the CV—do NOT add Senior/Lead prefixes if the candidate is junior/mid).\n"
-                                    "3. master_cv_mid (Hands-on variant using the exact same Markdown structure, stripping Senior/Lead title prefixes if the candidate is senior, or keeping exact real titles if junior/mid).\n\n"
-                                    "Return STRICT JSON with keys: profile_json (object), master_cv_senior (string), master_cv_mid (string).\n\n"
-                                    + raw_cv_text[:12000]
-                                )
-                                import yaml as _yaml
-                                _g_cfg = (_yaml.safe_load(Path("config.yaml").read_text(encoding="utf-8")) or {}).get("gemini", {}) if Path("config.yaml").exists() else {}
-                                _primary_m = _g_cfg.get("model", "gemini-3.5-flash-lite")
-                                _fallback_m = _g_cfg.get("fallback_model", "gemini-3.5-flash")
-                                try:
-                                    resp = client.models.generate_content(
-                                        model=_primary_m,
-                                        contents=prompt,
-                                        config={"response_mime_type": "application/json"},
-                                    )
-                                except Exception:
-                                    resp = client.models.generate_content(
-                                        model=_fallback_m,
-                                        contents=prompt,
-                                        config={"response_mime_type": "application/json"},
-                                    )
-                                data = json.loads(resp.text or "{}")
+                                data = generate_profile_and_cvs(raw_cv_text, api_key)
                                 Path("profiles").mkdir(exist_ok=True)
                                 if data.get("profile_json"):
-                                    Path("profile.json").write_text(json.dumps(data["profile_json"], indent=2), encoding="utf-8")
+                                    formatted_prof = json.dumps(data["profile_json"], indent=2)
+                                    Path("profile.json").write_text(formatted_prof, encoding="utf-8")
+                                    st.session_state["edit_prof_json"] = formatted_prof
                                 if data.get("master_cv_senior"):
                                     Path("profiles/master_cv_senior.md").write_text(data["master_cv_senior"], encoding="utf-8")
+                                    st.session_state["edit_sen_md"] = data["master_cv_senior"]
                                 if data.get("master_cv_mid"):
                                     Path("profiles/master_cv_mid.md").write_text(data["master_cv_mid"], encoding="utf-8")
-                                st.success("Generated profile.json and Master CVs!")
+                                    st.session_state["edit_mid_md"] = data["master_cv_mid"]
+                                st.session_state["onboarding_success_msg"] = "Generated profile.json and Master CVs!"
                                 st.rerun()
                             except Exception as e:
                                 st.error(f"Error: {e}")
@@ -892,6 +874,7 @@ else:
             mid_path = Path("profiles/master_cv_mid.md")
 
             with ed_tab1:
+                st.caption("Replace any placeholder values inside `<...>` with your own details (or remove them), then click Save.")
                 prof_txt = st.text_area(
                     "profile.json",
                     value=prof_path.read_text(encoding="utf-8") if prof_path.exists() else "{}",
