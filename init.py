@@ -97,6 +97,8 @@ def main():
         if _exp not in _ztxt:
             _zshrc.write_text((_ztxt.rstrip() + "\n" + _exp + "\n").lstrip(), encoding="utf-8")
     print("Relaunch anytime from any directory with: jobapplyai dashboard")
+    if os.name != "nt":
+        print("  (If running in this same terminal, run: source ~/.zshrc first)")
     print("=" * 60)
     if "--no-run" not in sys.argv:
         print("🚀 Launching JobApply AI dashboard...")

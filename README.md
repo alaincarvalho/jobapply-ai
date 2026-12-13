@@ -50,7 +50,7 @@ Run the one-command bootstrap script to create `.venv`, install dependencies, in
 4. **Search & Scoring tab:** Customize your job search queries, target locations/radius (center coordinates update automatically), excluded keywords, and title/skill weights for your profession, then click **Save Search & Scoring**.
 
 ### 3. Launch Anytime
-Start the dashboard from any directory in Terminal:
+Open a new Terminal tab (or run `source ~/.zshrc`), then start the dashboard from any directory:
 
     jobapplyai dashboard
 
