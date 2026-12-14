@@ -588,7 +588,7 @@ if active_tab == "gate1":
                                     fields["jd_text"] = fetched_jd
                             update_job_fields(jid, fields)
                     st.rerun()
-                if ba2.button(f"Batch Reject ({len(selected_ids)})", use_container_width=True):
+                if ba2.button(f"Batch Skip ({len(selected_ids)})", use_container_width=True):
                     for jid in selected_ids:
                         update_job_fields(jid, {"status": "SKIPPED"})
                     st.rerun()
@@ -700,10 +700,10 @@ elif active_tab == "gate3":
 
                 with c2:
                     edited_url = st.text_input(
-                        "Application URL",
+                        "Auto-Fill Target URL",
                         value=job["url"],
                         key=f"url_{job['id']}",
-                        label_visibility="collapsed",
+                        help="Opens when you click Auto-Fill. If this is a job board link, paste the direct company apply URL here to avoid login.",
                     )
                     if edited_url.strip() and edited_url.strip() != job["url"]:
                         update_job_fields(job["id"], {"url": edited_url.strip()})

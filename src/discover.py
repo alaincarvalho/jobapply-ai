@@ -213,6 +213,12 @@ def extract_jd_3_tier(url: str, existing_jd: str = "") -> str:
 
     try:
         resp = requests.get(url, headers=HEADERS, timeout=12)
+        m_li = re.search(r"linkedin\.com/jobs/view/(?:[^/]+-)?(\d+)", url)
+        if m_li and (resp.status_code != 200 or "join or sign in to find your next job" in resp.text.lower()):
+            guest_job_url = "https://www." + "linkedin.com" + f"/jobs-guest/jobs/api/jobPosting/{m_li.group(1)}"
+            g_resp = requests.get(guest_job_url, headers=HEADERS, timeout=12)
+            if g_resp.status_code == 200:
+                resp = g_resp
         if resp.status_code != 200:
             return existing_jd.strip()
         soup = BeautifulSoup(resp.text, "lxml")
@@ -339,13 +345,18 @@ def fetch_reed_api(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
     results: List[Dict[str, Any]] = []
     base = "https://www.reed." + "co.uk/api/1.0"
     for loc in cfg["discovery"].get("locations", ["London"]):
-        loc_clean = loc.replace(", UK", "").strip()
+        is_rem_loc = "remote" in loc.lower()
+        loc_clean = "" if is_rem_loc else loc.replace(", UK", "").strip()
         for query in cfg["discovery"].get("search_queries", []):
-            print(f"[Reed] Querying '{query}' in '{loc_clean}'...")
+            r_kw = f"{query} remote" if is_rem_loc else query
+            r_params = {"keywords": r_kw, "resultsToTake": 50}
+            if loc_clean:
+                r_params["locationName"] = loc_clean
+            print(f"[Reed] Querying '{r_kw}' in '{loc_clean or 'Remote UK'}'...")
             try:
                 resp = requests.get(
                     f"{base}/search",
-                    params={"keywords": query, "locationName": loc_clean, "resultsToTake": 50},
+                    params=r_params,
                     auth=(api_key, ""),
                     timeout=12,
                 )
@@ -387,10 +398,13 @@ def fetch_reed_api(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
                 print(f"  [!] Reed warning for '{query}': {e}")
     return results
 
-def is_uk_qa_match(title: str, location: str) -> bool:
+def is_uk_role_match(title: str, location: str, cfg: Dict[str, Any]) -> bool:
     t_low = title.lower()
-    qa_terms = ("qa", "quality", "test", "sdet", "automation")
-    return any(q in t_low for q in qa_terms) and is_allowed_uk_location(location, title)
+    queries = (cfg or {}).get("discovery", {}).get("search_queries", [])
+    tokens = {tok.lower() for q in queries for tok in q.split() if len(tok) >= 2}
+    if not tokens:
+        tokens = {"qa", "quality", "test", "sdet", "automation"}
+    return any(tok in t_low for tok in tokens) and is_allowed_uk_location(location, title, cfg=cfg)
 
 def fetch_direct_ats_boards(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
     ats_enabled, ats_hours = _source_cfg(cfg, "direct_ats", "ats_direct")
@@ -407,7 +421,7 @@ def fetch_direct_ats_boards(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
                 for j in r.json().get("jobs", []):
                     title = j.get("title", "")
                     loc = (j.get("location") or {}).get("name", "")
-                    if is_uk_qa_match(title, loc):
+                    if is_uk_role_match(title, loc, cfg):
                         results.append({
                             "source": "greenhouse_direct",
                             "company": slug.capitalize(),
@@ -428,7 +442,7 @@ def fetch_direct_ats_boards(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
                 for j in r.json():
                     title = j.get("text", "")
                     loc = (j.get("categories") or {}).get("location", "")
-                    if is_uk_qa_match(title, loc):
+                    if is_uk_role_match(title, loc, cfg):
                         results.append({
                             "source": "lever_direct",
                             "company": slug.capitalize(),
@@ -441,7 +455,7 @@ def fetch_direct_ats_boards(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
         except Exception:
             pass
 
-    ash_base = "https://api." + "ashby" + "https://hq.com"
+    ash_base = "https://api." + "ashbyhq.com"
     for slug in boards.get("ashby", []):
         try:
             r = requests.get(f"{ash_base}/{slug}", headers=HEADERS, timeout=10)
@@ -449,7 +463,7 @@ def fetch_direct_ats_boards(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
                 for j in r.json().get("jobs", []):
                     title = j.get("title", "")
                     loc = j.get("location", "")
-                    if is_uk_qa_match(title, loc):
+                    if is_uk_role_match(title, loc, cfg):
                         results.append({
                             "source": "ashby_direct",
                             "company": slug.capitalize(),
@@ -657,9 +671,18 @@ def fetch_linkedin_api(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
                 resp = None
                 for attempt in range(3):
                     try:
+                        is_rem_q = "remote" in loc.lower()
+                        li_params = {
+                            "keywords": query,
+                            "location": "United Kingdom" if is_rem_q else loc,
+                            "f_TPR": f_tpr,
+                            "start": start,
+                        }
+                        if is_rem_q:
+                            li_params["f_WT"] = "2"
                         r = s.get(
                             guest_api,
-                            params={"keywords": query, "location": loc, "f_TPR": f_tpr, "start": start},
+                            params=li_params,
                             timeout=15,
                         )
                         if r.status_code == 200:
@@ -686,9 +709,14 @@ def fetch_linkedin_api(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
                     if not (a_el and comp_el):
                         continue
                     href = (a_el.get("href") or "").split("?")[0].strip()
+                    m_li_id = re.search(r"linkedin\.com/jobs/view/(?:[^/?]+-)?(\d+)", href)
+                    if m_li_id:
+                        href = "https://www." + "linkedin.com" + f"/jobs/view/{m_li_id.group(1)}/"
                     title = a_el.get_text(" ", strip=True)
                     company = comp_el.get_text(" ", strip=True)
                     job_loc = loc_el.get_text(" ", strip=True) if loc_el else loc
+                    if is_rem_q and job_loc.lower().strip() in ("united kingdom", "uk", "england, united kingdom"):
+                        job_loc = f"Remote ({job_loc})"
                     if not (title and company and href.startswith("http")) or href in seen_urls:
                         continue
                     seen_urls.add(href)
@@ -707,9 +735,9 @@ def fetch_linkedin_api(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
                     q_count += 1
                 time.sleep(3.5)
 
-            print(f"  [LinkedIn Guest] '{query}' ({loc}) -> captured {q_count} unique 24h jobs", flush=True)
+            print(f"  [LinkedIn Guest] '{query}' ({loc}) -> captured {q_count} unique {li_hours}h jobs", flush=True)
 
-    print(f"[LinkedIn Guest] Extracted {len(results)} total 24h listings.", flush=True)
+    print(f"[LinkedIn Guest] Extracted {len(results)} total {li_hours}h listings.", flush=True)
     return results
 
 def run_discovery() -> Dict[str, int]:
@@ -720,14 +748,14 @@ def run_discovery() -> Dict[str, int]:
     raw_jobs: List[Dict[str, Any]] = []
     raw_jobs.extend(fetch_jobspy_sources(cfg))
     raw_jobs.extend(fetch_linkedin_api(cfg))
-    print("[PROGRESS] 35 | Searching Reed API...", flush=True)
-    print("[PROGRESS] 35 | Searching Reed API...", flush=True)
+    if _source_cfg(cfg, "reed")[0]:
+        print("[PROGRESS] 35 | Searching Reed API...", flush=True)
     raw_jobs.extend(fetch_reed_api(cfg))
-    print("[PROGRESS] 60 | Checking Direct ATS Boards...", flush=True)
-    print("[PROGRESS] 60 | Checking Direct ATS Boards...", flush=True)
-    print("[PROGRESS] 66 | Checking Direct ATS Boards...", flush=True)
+    if _source_cfg(cfg, "direct_ats", "ats_direct")[0]:
+        print("[PROGRESS] 60 | Checking Direct ATS Boards...", flush=True)
     raw_jobs.extend(fetch_direct_ats_boards(cfg))
     raw_jobs.extend(fetch_google_jobs_playwright(cfg))
+    print(f"[PROGRESS] 88 | Filtering & scoring {len(raw_jobs)} fetched listings...", flush=True)
 
     stats = {"fetched": len(raw_jobs), "inserted": 0, "blocked": 0, "low_score": 0, "duplicate": 0}
     seen_hashes = set()
@@ -744,6 +772,15 @@ def run_discovery() -> Dict[str, int]:
             stats["duplicate"] += 1
             continue
         seen_hashes.add(d_hash)
+
+        import sqlite3
+        from pathlib import Path as _Path
+        _db_check = sqlite3.connect(_Path(__file__).parent.parent / "jobs.db")
+        _already_url = _db_check.execute("SELECT id FROM jobs WHERE url = ?", (item["url"],)).fetchone()
+        _db_check.close()
+        if _already_url:
+            stats["duplicate"] += 1
+            continue
 
         jd_clean = extract_jd_3_tier(item["url"], item.get("jd_text", ""))
         if not is_allowed_uk_location(item.get("location", ""), title, jd_clean, item.get("source", ""), cfg):

@@ -15,16 +15,16 @@ discovery:
   - Test Analyst
   sources:
     linkedin_api:
-      enabled: false
+      enabled: true
       hours_old: 24
     reed:
-      enabled: false
+      enabled: true
       hours_old: 24
     google_playwright:
       enabled: true
       hours_old: 72
     direct_ats:
-      enabled: false
+      enabled: true
       hours_old: 72
   ats_boards:
     greenhouse:
@@ -122,6 +122,10 @@ filtering:
   - security testing
   - junior
   - supplier
+  - integration
+  - network
+  - inspection
+  - infrastructure
   blocked_jd_keywords: []
 title_weights:
   test engineer: 50

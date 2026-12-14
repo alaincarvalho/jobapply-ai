@@ -1,3 +1,4 @@
+import re
 import argparse
 import json
 import os
@@ -509,7 +510,11 @@ def run_filler(job_id: int) -> None:
 
         _attach_dl_handler(page)
         context.on("page", _attach_dl_handler)
-        page.goto(job["url"], wait_until="domcontentloaded", timeout=30000)
+        target_url = job["url"]
+        m_li_url = re.search(r"linkedin\.com/jobs/view/(?:[^/?]+-)?(\d+)", target_url)
+        if m_li_url:
+            target_url = "https://www." + "linkedin.com" + f"/jobs/view/{m_li_url.group(1)}/"
+        page.goto(target_url, wait_until="domcontentloaded", timeout=30000)
 
         while len(context.pages) > 0:
             page = context.pages[-1]

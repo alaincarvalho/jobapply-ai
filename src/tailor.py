@@ -1,4 +1,4 @@
-DEFAULT_BANNED_AI_WORDS = ['delve', 'tapestry', 'testament', 'spearheaded', 'orchestrated', 'synergy', 'dynamic', 'visionary', 'game-changer', 'cutting-edge', 'unparalleled', 'relentless', 'transformative', 'passionate', 'dedicated', 'committed to', 'utilizing', 'utilize', 'harnessing', 'spearhead', 'championed', 'pioneered', 'robust', 'scalable solutions', 'state-of-the-art', 'best-in-class', 'proven track record', 'track record of success', 'demonstrated ability', 'strong communicator', 'team player', 'fast learner', 'self-starter', 'go-getter', 'cross-functional collaboration', 'holistic', 'innovative solutions', 'paradigm', 'ecosystem', 'proactive', 'detail-oriented', 'highly motivated', 'seamless', 'full lifecycle', 'deep understanding', 'extensive experience', 'comprehensive knowledge', 'thrives in', 'excels at', 'adept at', 'well-versed in', 'i am confident', 'i believe', 'i am excited', 'plays a critical role', 'instrumental in', 'integral part of', 'strong track record', 'eager to', 'eager', 'this demonstrates', 'this reflects', 'i have experience with', 'furthermore', 'additionally', 'moreover', 'mid-level', 'mid level']
+DEFAULT_BANNED_AI_WORDS = ['delve', 'tapestry', 'testament', 'spearheaded', 'orchestrated', 'synergy', 'visionary', 'game-changer', 'cutting-edge', 'unparalleled', 'relentless', 'transformative', 'harnessing', 'spearhead', 'pioneered', 'state-of-the-art', 'best-in-class', 'proven track record', 'track record of success', 'strong communicator', 'team player', 'fast learner', 'self-starter', 'go-getter', 'holistic', 'innovative solutions', 'paradigm', 'ecosystem', 'detail-oriented', 'highly motivated', 'seamless', 'thrives in', 'excels at', 'adept at', 'well-versed in', 'i am confident', 'i believe', 'i am excited', 'plays a critical role', 'instrumental in', 'integral part of', 'this demonstrates', 'this reflects', 'mid-level', 'mid level']
 
 import sys
 import os
@@ -88,6 +88,18 @@ def sanitize_text(text: str) -> str:
     text = text.replace("\u2013", "-")
     text = text.replace("\u201c", '"').replace("\u201d", '"')
     text = text.replace("\u2018", "'").replace("\u2019", "'")
+    replacements = [
+        (r"\butilizing\b", "using"),
+        (r"\butilize\b", "use"),
+        (r"\bFurthermore,\s*", "Also, "),
+        (r"\bMoreover,\s*", "Also, "),
+        (r"\bAdditionally,\s*", "Also, "),
+        (r"\beager to\b", "looking forward to"),
+        (r"\bcross-functional collaboration\b", "collaboration across teams"),
+        (r"\brobust\b", "reliable"),
+    ]
+    for pat, rep in replacements:
+        text = re.sub(pat, rep, text)
     return text.strip()
 
 def sanitize_bundle(bundle: TailoredBundle) -> TailoredBundle:
