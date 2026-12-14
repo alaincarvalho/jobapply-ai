@@ -602,10 +602,18 @@ elif active_tab == "gate2":
         '<div class="hero-sub">Generate ATS-tailored CVs and Cover Letters grounded strictly in your Master CV.</div>',
         unsafe_allow_html=True,
     )
+    if st.session_state.get("tailor_error_msg"):
+        st.error(st.session_state.pop("tailor_error_msg"))
+    if st.session_state.get("tailor_success_msg"):
+        st.success(st.session_state.pop("tailor_success_msg"))
+
     if h_right.button("Tailor All Approved", type="primary", disabled=not approved_jobs, use_container_width=True):
         with st.spinner("Tailoring CVs & Cover Letters via Gemini..."):
-            done_cnt = tailor_all_approved()
-        st.success(f"Tailored {done_cnt} job(s).")
+            done_cnt, failed_list = tailor_all_approved()
+        if done_cnt:
+            st.session_state["tailor_success_msg"] = f"Tailored {done_cnt} job(s)."
+        if failed_list:
+            st.session_state["tailor_error_msg"] = f"Could not tailor {len(failed_list)} job(s) (Gemini busy/unavailable). Please retry in a moment. ({failed_list[0]})"
         st.rerun()
 
     if not approved_jobs:
@@ -633,7 +641,11 @@ elif active_tab == "gate2":
                     st.rerun()
                 if c_right.button("Tailor Now", key=f"tlr_{job['id']}", type="primary", use_container_width=True):
                     with st.spinner(f"Tailoring {clean_comp}..."):
-                        tailor_job(job["id"])
+                        try:
+                            tailor_job(job["id"])
+                            st.session_state["tailor_success_msg"] = f"Tailored {job['title']} at {clean_comp}!"
+                        except Exception as e:
+                            st.session_state["tailor_error_msg"] = f"Tailoring failed for {clean_comp}: {e}"
                     st.rerun()
                 if c_rej.button("Skip", key=f"g2_rej_{job['id']}", use_container_width=True):
                     update_job_fields(job["id"], {"status": "SKIPPED"})
@@ -733,8 +745,12 @@ elif active_tab == "gate3":
                     )
                     if st.button("Regenerate PDFs", key=f"regen_btn_{job['id']}"):
                         with st.spinner(f"Regenerating {job['company']} PDFs..."):
-                            tailor_job(job["id"], extra_instructions=custom_prompt)
-                        st.session_state["last_regen_msg"] = f"Regenerated PDFs for {job['company']} ({job['title']})!"
+                            try:
+                                tailor_job(job["id"], extra_instructions=custom_prompt)
+                                st.session_state["last_regen_msg"] = f"Regenerated PDFs for {job['company']} ({job['title']})!"
+                            except Exception as e:
+                                st.error(f"Regeneration failed: {e}")
+                                st.stop()
                         st.rerun()
 
 # ==================== HISTORY ====================
@@ -853,7 +869,7 @@ else:
                                 data = generate_profile_and_cvs(raw_cv_text, api_key)
                                 Path("profiles").mkdir(exist_ok=True)
                                 if data.get("profile_json"):
-                                    formatted_prof = json.dumps(data["profile_json"], indent=2)
+                                    formatted_prof = json.dumps(data["profile_json"], indent=2, ensure_ascii=False)
                                     Path("profile.json").write_text(formatted_prof, encoding="utf-8")
                                     st.session_state["edit_prof_json"] = formatted_prof
                                 if data.get("master_cv_senior"):
@@ -874,7 +890,7 @@ else:
             mid_path = Path("profiles/master_cv_mid.md")
 
             with ed_tab1:
-                st.caption("Replace any placeholder values inside `<...>` with your own details (or remove them), then click Save.")
+                st.caption("Fill in your personal details (or auto-generate from your PDF CV above) and review your UK eligibility & salary defaults, then click Save.")
                 prof_txt = st.text_area(
                     "profile.json",
                     value=prof_path.read_text(encoding="utf-8") if prof_path.exists() else "{}",

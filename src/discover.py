@@ -55,11 +55,11 @@ def detect_ats_type(url: str) -> str:
 GENERIC_COMPANIES = {"unknown", "confidential", "directemployer", "recruitment", "agency", "hiringcompany", "company", "na", "none", ""}
 
 def make_dedup_hash(company: str, title: str, url: str = "") -> str:
+    norm_u = (url or "").strip().rstrip("/").lower()
+    if norm_u:
+        return hashlib.sha256(f"url::{norm_u}".encode("utf-8")).hexdigest()[:24]
     norm_c = re.sub(r"[^a-z0-9]", "", (company or "").lower())
     norm_t = re.sub(r"[^a-z0-9]", "", (title or "").lower())
-    if norm_c in GENERIC_COMPANIES and url:
-        norm_u = re.sub(r"[?#].*$", "", url.lower()).rstrip("/")
-        return hashlib.sha256(f"url::{norm_u}::{norm_t}".encode("utf-8")).hexdigest()[:24]
     return hashlib.sha256(f"{norm_c}::{norm_t}".encode("utf-8")).hexdigest()[:24]
 
 
@@ -333,6 +333,14 @@ def _source_cfg(cfg: Dict[str, Any], name: str, legacy_name: str = "") -> tuple[
         return bool(raw.get("enabled", False)), int(raw.get("hours_old", default_hours))
     return bool(raw), default_hours
 
+_PROG_STATE = {"done": 0, "total": 1}
+
+def _emit_query_progress(label: str) -> None:
+    _PROG_STATE["done"] += 1
+    frac = min(_PROG_STATE["done"] / max(_PROG_STATE["total"], 1), 1.0)
+    pct = 5 + int(frac * 70)
+    print(f"[PROGRESS] {pct} | {label}", flush=True)
+
 def fetch_reed_api(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
     reed_enabled, reed_hours = _source_cfg(cfg, "reed")
     if not reed_enabled:
@@ -352,6 +360,7 @@ def fetch_reed_api(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
             r_params = {"keywords": r_kw, "resultsToTake": 50}
             if loc_clean:
                 r_params["locationName"] = loc_clean
+            _emit_query_progress(f"Reed: {r_kw} ({loc_clean or 'Remote UK'})...")
             print(f"[Reed] Querying '{r_kw}' in '{loc_clean or 'Remote UK'}'...")
             try:
                 resp = requests.get(
@@ -415,6 +424,7 @@ def fetch_direct_ats_boards(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
 
     gh_base = "https://boards-api." + "green" + "house.io/v1/boards"
     for slug in boards.get("greenhouse", []):
+        _emit_query_progress(f"ATS (Greenhouse): {slug}...")
         try:
             r = requests.get(f"{gh_base}/{slug}/jobs?content=true", headers=HEADERS, timeout=10)
             if r.status_code == 200:
@@ -436,6 +446,7 @@ def fetch_direct_ats_boards(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
 
     lv_base = "https://api." + "lev" + "er.co/v0/postings"
     for slug in boards.get("lever", []):
+        _emit_query_progress(f"ATS (Lever): {slug}...")
         try:
             r = requests.get(f"{lv_base}/{slug}?mode=json", headers=HEADERS, timeout=10)
             if r.status_code == 200:
@@ -457,6 +468,7 @@ def fetch_direct_ats_boards(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
 
     ash_base = "https://api." + "ashbyhq.com"
     for slug in boards.get("ashby", []):
+        _emit_query_progress(f"ATS (Ashby): {slug}...")
         try:
             r = requests.get(f"{ash_base}/{slug}", headers=HEADERS, timeout=10)
             if r.status_code == 200:
@@ -524,8 +536,7 @@ def fetch_google_jobs_playwright(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
         for loc in locs:
             for query in queries:
                 step_idx += 1
-                pct = 70 + int((step_idx / total_steps) * 20)
-                print(f"[PROGRESS] {pct} | Google Jobs: {query} ({loc})...", flush=True)
+                _emit_query_progress(f"Google Jobs: {query} ({loc})...")
                 q_str = quote_plus(f"{query} jobs in {loc}")
                 try:
                     page.goto(f"{g_search_url}?q={q_str}&udm=8", wait_until="domcontentloaded", timeout=25000)
@@ -663,8 +674,7 @@ def fetch_linkedin_api(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
     for loc in locs:
         for query in queries:
             step += 1
-            pct = 10 + int((step / total) * 24)
-            print(f"[PROGRESS] {pct} | LinkedIn: {query} ({loc})...", flush=True)
+            _emit_query_progress(f"LinkedIn: {query} ({loc})...")
             q_count = 0
 
             for start in (0, 10, 20, 30, 40):
@@ -745,29 +755,45 @@ def run_discovery() -> Dict[str, int]:
     cfg = load_config()
     min_score = cfg.get("filtering", {}).get("min_local_score", 15)
 
+    n_q = max(len(cfg.get("discovery", {}).get("search_queries", [])), 1)
+    n_l = max(len(cfg.get("discovery", {}).get("locations", [])), 1)
+    boards_cfg = cfg.get("discovery", {}).get("ats_boards", {})
+    n_boards = sum(len(boards_cfg.get(k, [])) for k in ("greenhouse", "lever", "ashby"))
+    total_q_steps = 0
+    if _source_cfg(cfg, "linkedin_api", "linkedin_playwright")[0]:
+        total_q_steps += n_q * n_l
+    if _source_cfg(cfg, "reed")[0]:
+        total_q_steps += n_q * n_l
+    if _source_cfg(cfg, "direct_ats", "ats_direct")[0]:
+        total_q_steps += max(n_boards, 1)
+    if _source_cfg(cfg, "google_playwright")[0]:
+        total_q_steps += n_q * n_l
+    _PROG_STATE["done"] = 0
+    _PROG_STATE["total"] = max(total_q_steps, 1)
+
     raw_jobs: List[Dict[str, Any]] = []
     raw_jobs.extend(fetch_jobspy_sources(cfg))
     raw_jobs.extend(fetch_linkedin_api(cfg))
-    if _source_cfg(cfg, "reed")[0]:
-        print("[PROGRESS] 35 | Searching Reed API...", flush=True)
     raw_jobs.extend(fetch_reed_api(cfg))
-    if _source_cfg(cfg, "direct_ats", "ats_direct")[0]:
-        print("[PROGRESS] 60 | Checking Direct ATS Boards...", flush=True)
     raw_jobs.extend(fetch_direct_ats_boards(cfg))
     raw_jobs.extend(fetch_google_jobs_playwright(cfg))
-    print(f"[PROGRESS] 88 | Filtering & scoring {len(raw_jobs)} fetched listings...", flush=True)
+    print(f"[PROGRESS] 75 | Filtering & scoring {len(raw_jobs)} fetched listings...", flush=True)
 
     stats = {"fetched": len(raw_jobs), "inserted": 0, "blocked": 0, "low_score": 0, "duplicate": 0}
     seen_hashes = set()
+    total_raw = max(len(raw_jobs), 1)
 
-    for item in raw_jobs:
+    for idx_raw, item in enumerate(raw_jobs, 1):
+        if idx_raw == 1 or idx_raw % 3 == 0 or idx_raw == total_raw:
+            sc_pct = 75 + int((idx_raw / total_raw) * 24)
+            print(f"[PROGRESS] {sc_pct} | Scoring {idx_raw}/{total_raw}: {item['title'][:36]} ({item['company'][:24]})...", flush=True)
         company = item["company"]
         title = item["title"]
         if is_blocked(company, title, cfg):
             stats["blocked"] += 1
             continue
 
-        d_hash = make_dedup_hash(company, title)
+        d_hash = make_dedup_hash(company, title, item["url"])
         if d_hash in seen_hashes:
             stats["duplicate"] += 1
             continue

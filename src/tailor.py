@@ -227,35 +227,45 @@ STRICT TAILORING & VOICE RULES:
 """
 
     primary = cfg["gemini"]["model"]
-    fallback = cfg["gemini"]["fallback_model"]
     temp = cfg["gemini"].get("temperature", 0.2)
 
-    for model_name in [primary, fallback]:
-        for attempt in range(1, 4):
-            try:
-                resp = client.models.generate_content(
-                    model=model_name,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json",
-                        response_schema=TailoredBundle,
-                        temperature=temp,
-                    ),
-                )
-                return TailoredBundle.model_validate_json(resp.text)
-            except Exception as e:
-                print(f"  [!] Gemini '{model_name}' attempt {attempt} failed: {e}")
-                if attempt < 3:
-                    time.sleep(2 * attempt)
-                elif model_name == fallback:
-                    raise
-    raise RuntimeError("All Gemini models failed.")
+    for attempt in range(1, 3):
+        try:
+            resp = client.models.generate_content(
+                model=primary,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=TailoredBundle,
+                    temperature=temp,
+                ),
+            )
+            return TailoredBundle.model_validate_json(resp.text)
+        except Exception as e:
+            print(f"  [!] Gemini '{primary}' attempt {attempt}/2 failed: {e}")
+            if attempt < 2:
+                time.sleep(2)
+            else:
+                raise RuntimeError(f"Gemini '{primary}' failed after 2 attempts ({e}). Please try again in a moment.")
 
 def render_pdfs(bundle: TailoredBundle, profile: Dict[str, Any], level: str, job_id: int = 0) -> Tuple[str, str]:
     p = profile["personal"]
-    li = p.get("linkedin_url", "") if level == "senior" else ""
-    contact_parts = [p["city"] + ", UK", p["phone"], p["email"], li, p.get("github_url", "")]
-    contact_line = " | ".join(html.escape(x) for x in contact_parts if x)
+    def _clean_val(val: Any) -> str:
+        s = str(val or "").strip()
+        if not s or (s.startswith("<") and s.endswith(">")):
+            return ""
+        return re.sub(r"^<|>$", "", s).strip()
+
+    city_val = _clean_val(p.get("city"))
+    loc_str = f"{city_val}, UK" if city_val else ""
+    raw_parts = [
+        loc_str,
+        _clean_val(p.get("phone")),
+        _clean_val(p.get("email")),
+        _clean_val(p.get("linkedin_url")),
+        _clean_val(p.get("github_url")),
+    ]
+    contact_line = " | ".join(html.escape(x) for x in raw_parts if x)
 
     skill_rows = []
     for s in bundle.skills:
@@ -377,17 +387,22 @@ def tailor_job(job_id: int, extra_instructions: str = '') -> bool:
     print(f"  -> PDFs: {cv_pdf}, {cl_pdf}")
     return True
 
-def tailor_all_approved() -> int:
+def tailor_all_approved() -> Tuple[int, List[str]]:
     init_db()
     approved = get_jobs_by_status("APPROVED")
     if not approved:
         print("[Tailor] No APPROVED jobs found in jobs.db.")
-        return 0
+        return 0, []
     count = 0
+    failed: List[str] = []
     for j in approved:
-        if tailor_job(j["id"]):
-            count += 1
-    return count
+        try:
+            if tailor_job(j["id"]):
+                count += 1
+        except Exception as e:
+            print(f"  [!] Failed tailoring Job #{j['id']} ({j['company']}): {e}")
+            failed.append(f"#{j['id']} {j['company']}: {e}")
+    return count, failed
 
 if __name__ == "__main__":
     import argparse
@@ -416,7 +431,7 @@ def generate_profile_and_cvs(raw_cv_text: str, api_key: str) -> dict:
     prompt = (
         "You are an expert career assistant. Read this candidate's CV text and extract/generate:\n"
         "STRICT RULE: Never invent, fabricate, or inflate job titles, companies, employment dates, or metrics. Keep 100% of facts faithful to the uploaded CV.\n"
-        "1. profile_json (JSON object matching this exact schema and preserving ALL keys. Replace <placeholder> values ONLY when the fact is explicitly stated in the CV; keep the exact <placeholder> string unchanged for every field not found in the CV: " + schema_str + ").\n"
+        "1. profile_json (JSON object matching this exact schema and preserving ALL keys. Populate empty \"\" personal/experience fields ONLY when explicitly stated in the CV; leave any field not found in the CV as \"\" and keep the standard UK defaults unchanged—NEVER output <> angle brackets anywhere: " + schema_str + ").\n"
         "2. master_cv_senior (Markdown text starting with # Full Name, **Headline**, contact info, ## Professional Summary, ## Core Skills, ## Experience with ### Role | Company and *MM/YYYY - MM/YYYY | Location* headers, and ## Education & Certifications. Keep exact titles from the CV—do NOT add Senior/Lead prefixes if the candidate is junior/mid).\n"
         "3. master_cv_mid (Hands-on individual-contributor variant using the exact same Markdown structure. If the candidate has Senior or Lead titles, you MUST: (a) remove \"Senior\" and \"Lead\" from the **Headline**, ## Professional Summary, and every ### Role | Company header—e.g. \"### Senior Test Engineer | Collibra\" becomes \"### Test Engineer | Collibra\"; and (b) reframe the summary and bullets around hands-on technical execution, automation, and delivery rather than management/strategy/mentoring so they do not appear overqualified—while keeping 100% of companies, dates, tools, and metrics faithful. If the candidate is already junior/mid, keep exact titles).\n\n"
         "Return STRICT JSON with keys: profile_json (object), master_cv_senior (string), master_cv_mid (string).\n\n"
