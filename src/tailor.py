@@ -227,26 +227,32 @@ STRICT TAILORING & VOICE RULES:
 """
 
     primary = cfg["gemini"]["model"]
+    fallback = cfg["gemini"].get("fallback_model", "gemini-2.5-flash")
     temp = cfg["gemini"].get("temperature", 0.2)
+    models_to_try = [(primary, 2)] + ([(fallback, 1)] if fallback and fallback != primary else [])
 
-    for attempt in range(1, 3):
-        try:
-            resp = client.models.generate_content(
-                model=primary,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=TailoredBundle,
-                    temperature=temp,
-                ),
-            )
-            return TailoredBundle.model_validate_json(resp.text)
-        except Exception as e:
-            print(f"  [!] Gemini '{primary}' attempt {attempt}/2 failed: {e}")
-            if attempt < 2:
-                time.sleep(2)
-            else:
-                raise RuntimeError(f"Gemini '{primary}' failed after 2 attempts ({e}). Please try again in a moment.")
+    last_err = None
+    for idx_m, (model_name, max_tries) in enumerate(models_to_try):
+        if idx_m > 0:
+            print(f"  [->] Switching to fallback model '{model_name}'...", flush=True)
+        for attempt in range(1, max_tries + 1):
+            try:
+                resp = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        response_schema=TailoredBundle,
+                        temperature=temp,
+                    ),
+                )
+                return TailoredBundle.model_validate_json(resp.text)
+            except Exception as e:
+                last_err = e
+                print(f"  [!] Gemini '{model_name}' attempt {attempt}/{max_tries} failed: {e}", flush=True)
+                if attempt < max_tries:
+                    time.sleep(1.5)
+    raise RuntimeError(f"Gemini models ({', '.join(m for m, _ in models_to_try)}) temporarily unavailable ({last_err}). Please try again in a moment.")
 
 def render_pdfs(bundle: TailoredBundle, profile: Dict[str, Any], level: str, job_id: int = 0) -> Tuple[str, str]:
     p = profile["personal"]
